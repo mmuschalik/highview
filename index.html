@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6 Highview Court, Riverside — 3D Architectural, Structural &amp; Garden Explorer</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #app {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #14171c;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f3f1ec;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    .hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      background: rgba(18, 21, 26, 0.74);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px 16px;
+      pointer-events: auto;
+      z-index: 10;
+    }
+    .hud h1 {
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #fff;
+    }
+    .hud p {
+      font-size: 11px;
+      color: rgba(243, 241, 236, 0.74);
+      margin-top: 2px;
+    }
+
+    .eng-panel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      width: 280px;
+      background: rgba(16, 20, 26, 0.82);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(217, 130, 69, 0.35);
+      border-radius: 12px;
+      padding: 12px 14px;
+      z-index: 10;
+      font-size: 11px;
+      line-height: 1.45;
+      color: rgba(243, 241, 236, 0.88);
+      display: none;
+    }
+    .eng-panel.visible { display: block; }
+    .eng-panel h2 {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f0a45d;
+      margin-bottom: 6px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .eng-panel ul {
+      list-style: none;
+      margin-bottom: 8px;
+    }
+    .eng-panel li {
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .eng-panel li strong {
+      color: #fff;
+      font-weight: 600;
+    }
+    .eng-panel .nav-hint {
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 8px;
+      padding: 6px 8px;
+      font-size: 10.5px;
+      color: rgba(243, 241, 236, 0.85);
+    }
+    .eng-panel kbd {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 4px;
+      padding: 1px 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10px;
+      color: #fff;
+    }
+
+    .controls-bar {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      gap: 5px;
+      padding: 6px 8px;
+      background: rgba(18, 21, 26, 0.80);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      z-index: 10;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: calc(100vw - 24px);
+    }
+    .controls-bar button {
+      background: transparent;
+      color: rgba(243, 241, 236, 0.86);
+      border: none;
+      padding: 7px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.18s, color 0.18s;
+      white-space: nowrap;
+    }
+    .controls-bar button:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+    }
+    .controls-bar button.active {
+      background: #d98245;
+      color: #14171c;
+      font-weight: 600;
+    }
+    .controls-bar button.eng-toggle.active {
+      background: #5aa9e6;
+      color: #10141a;
+      font-weight: 600;
+    }
+    .sep {
+      width: 1px;
+      background: rgba(255, 255, 255, 0.16);
+      margin: 4px 2px;
+    }
+    body.hide-ui .hud,
+    body.hide-ui .eng-panel,
+    body.hide-ui .controls-bar,
+    body.hide-ui .walk-hint,
+    body.hide-ui .crosshair {
+      display: none !important;
+    }
+    .crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 6px;
+      height: 6px;
+      margin: -3px 0 0 -3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.7);
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+    }
+    .crosshair.visible { display: block; }
+    .walk-hint {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(16, 20, 26, 0.82);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(90, 169, 230, 0.45);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 11.5px;
+      color: #f3f1ec;
+      pointer-events: none;
+      z-index: 12;
+      display: none;
+    }
+    .walk-hint.visible { display: block; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div class="crosshair" id="crosshair"></div>
+  <div class="walk-hint" id="walk-hint">Walk-In (175cm) · Move mouse to look · WASD walk · Shift faster · Esc for cursor</div>
+  <div class="hud">
+    <h1>6 Highview Court, Riverside</h1>
+    <p>PD26221 Rev04 (Building) · RES Engineering R26397-01 (H2 / N2)</p>
+  </div>
+
+  <div class="eng-panel" id="eng-panel">
+    <h2>PD26221 Rev04 &amp; R26397-01</h2>
+    <ul>
+      <li><strong>Site / Wind:</strong> Class H2 · N2 (Vu = 40 m/s) · BAL Low</li>
+      <li><strong>Footings:</strong> SF1/SF2 350×500 · EB1/TB1 350×550</li>
+      <li><strong>Retaining:</strong> RW1/RW2/RW3 20.48 blocks + 100Ø AG drain</li>
+      <li><strong>Piers:</strong> 230×230 (&le;1.5m) · 350×350 (&gt;1.5m)</li>
+      <li><strong>Floor:</strong> 2/190×45 LVL14 bearers · 190×45 @ 450 + Extasana</li>
+      <li><strong>Deck Steel:</strong> 200 PFC bearer · c1 89×3.5 SHS on C.I.P.</li>
+      <li><strong>Drainage:</strong> 4× 450 GP pits · DN100 S/W (blue) &amp; Sewer</li>
+      <li><strong>Neighbours’ fences</strong> · Surrounding fences follow the approximate parcel perimeters on the TasWater and PlanBuild maps (certificate pp. 28 and 38). Fence construction and frontage openings are indicative. The three homes beyond the southern fence have approximate mapped footprints. The homes and driveways on either side of the court are illustrative. <a style="color:inherit" href="https://assets.wtc.tas.gov.au/uploads/2025/11/PA2025363-Residential-Dwelling-8-Highview-Court-Riverside.pdf" target="_blank" rel="noopener">8 Highview Court site plan</a> · <a style="color:inherit" href="https://assets.wtc.tas.gov.au/uploads/2025/03/2025-03-Ordinary-Council-Meeting-Agenda.pdf#page=173" target="_blank" rel="noopener">Subdivision map</a></li>
+      <li><strong>Power outlets</strong> · Double GPO locations from PD26221-16 Rev04. Mounting heights are indicative. Three additional garage outlets are modelled separately.</li>
+      <li><strong>Services:</strong> H.P. unit under deck · HWC on SW wall</li>
+    </ul>
+    <div class="nav-hint">
+      <strong>Explore Under House:</strong> <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or Arrows to move · <kbd>Q</kbd>/<kbd>E</kbd> crouch/rise · Drag to look up &amp; orbit
+    </div>
+  </div>
+
+  <div class="controls-bar" id="controls-bar">
+    <button data-cam="entry" class="active">Entry</button>
+    <button data-cam="street">Street</button>
+    <button data-cam="deck">Rear Deck</button>
+    <button data-cam="aerial">Aerial</button>
+    <button data-cam="firepit">Firepit</button>
+    <div class="sep"></div>
+    <button data-cam="subfloor">Under House</button>
+    <button data-cam="underdeck">Under Deck</button>
+    <button id="btn-walkin" class="eng-toggle" title="Walk-In Mode (175cm person, all doors & garage open — WASD + Drag)">Walk-In (175cm)</button>
+    <button id="btn-noroof" class="eng-toggle" title="Hide roof & ceilings to inspect walls and interior rooms">No Roof</button>
+    <button id="btn-skirt" class="eng-toggle" title="Hide perimeter masonry skirt to see under house">Open Skirt</button>
+    <button id="btn-xray" class="eng-toggle" title="Show structural subfloor & footings only">Structure</button>
+    <button id="btn-frame" class="eng-toggle" title="Show full R26397 timber & steel wall/roof frame + subfloor">Frame</button>
+    <button id="btn-drainage" class="eng-toggle active" title="Toggle Rev04 stormwater, sewer, AG drain & pits">Drainage</button>
+    <button id="btn-labels" class="eng-toggle" title="Toggle 3D engineering callout labels">Labels</button>
+    <div class="sep"></div>
+    <button data-mood="golden" class="active">Golden</button>
+    <button data-mood="dusk">Dusk</button>
+    <button data-mood="day">Midday</button>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

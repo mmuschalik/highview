@@ -1,0 +1,568 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+
+import { createTextures } from './textures.js';
+import { setupLighting } from './lighting.js';
+import { buildHouse } from './house.js';
+import { buildSubfloor } from './subfloor.js';
+import { buildFraming } from './framing.js';
+import { buildSiteAndGarden } from './siteAndGarden.js';
+import { terrainHeight } from './terrain.js';
+
+const container = document.getElementById('app');
+
+const params = new URLSearchParams(window.location.search);
+if (params.get('ui') === '0') {
+  document.body.classList.add('hide-ui');
+}
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true,
+  powerPreference: 'high-performance',
+  preserveDrawingBuffer: params.get('ui') === '0',
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
+renderer.toneMapping = THREE.AgXToneMapping;
+renderer.toneMappingExposure = 0.96;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 400);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+// Allow looking upward so users can explore under the house & inspect joists/bearers overhead!
+controls.maxPolarAngle = Math.PI * 0.92;
+controls.minDistance = 0.35;
+controls.maxDistance = 85.0;
+
+// Architectural Post-Processing: single-pass Render -> Subtle HDR Bloom -> Film Finish -> AgX Output
+// (GTAOPass removed from interactive loop to avoid duplicate full-scene depth+normal render pass every frame)
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.10,
+  0.36,
+  1.15
+);
+composer.addPass(bloomPass);
+
+// Subtle photographic lens vignette + micro film grain (breaks up CG gradient banding)
+const filmFinishPass = new ShaderPass({
+  uniforms: {
+    tDiffuse: { value: null },
+    uVignette: { value: 0.22 },
+    uGrain: { value: 0.014 },
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform sampler2D tDiffuse;
+    uniform float uVignette;
+    uniform float uGrain;
+    varying vec2 vUv;
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+    void main() {
+      vec4 col = texture2D(tDiffuse, vUv);
+      vec2 centered = vUv - 0.5;
+      float vig = 1.0 - dot(centered, centered) * uVignette * 2.2;
+      float grain = (hash12(gl_FragCoord.xy) - 0.5) * uGrain;
+      col.rgb = max(vec3(0.0), col.rgb * vig + grain);
+      gl_FragColor = col;
+    }
+  `,
+});
+composer.addPass(filmFinishPass);
+composer.addPass(new OutputPass());
+
+const textures = createTextures();
+const lighting = setupLighting(scene, renderer);
+const house = buildHouse(textures, lighting);
+const subfloor = buildSubfloor(textures);
+const framing = buildFraming(textures);
+const site = buildSiteAndGarden(textures, lighting);
+scene.add(house);
+scene.add(subfloor.group);
+scene.add(framing.group);
+scene.add(site);
+
+// Calibrated Camera Presets (architectural + R26397 subfloor/structural exploration)
+const CAMERA_PRESETS = {
+  entry: {
+    pos: [27.8, 1.78, -10.4],
+    target: [16.5, 1.70, -6.2],
+    fov: 40,
+  },
+  street: {
+    pos: [28.0, 3.25, -2.2],
+    target: [18.8, 1.55, -3.5],
+    fov: 46,
+  },
+  deck: {
+    pos: [9.4, 1.12, 8.4],
+    target: [16.4, 1.25, 0.9],
+    fov: 42,
+  },
+  aerial: {
+    pos: [35.5, 18.5, 20.5],
+    target: [11.5, 0.5, -2.5],
+    fov: 40,
+  },
+  firepit: {
+    pos: [4.2, 1.45, 9.8],
+    target: [11.5, 0.8, 3.8],
+    fov: 44,
+  },
+  subfloor: {
+    // Inside the excavated subfloor cavity looking across SF2 footings, piers, LVL14 bearers/joists & RW1/RW2!
+    pos: [16.8, -0.94, -1.15],
+    target: [9.4, -0.64, -4.10],
+    fov: 56,
+  },
+  underdeck: {
+    // Beneath the rear deck showing SF2 footing, C.I.P., c1 89x3.5 SHS posts, 200 PFC bearer & subfloor access!
+    pos: [16.6, -0.84, 4.45],
+    target: [15.4, -0.58, -0.40],
+    fov: 48,
+  },
+};
+
+const engPanel = document.getElementById('eng-panel');
+const crosshair = document.getElementById('crosshair');
+const walkHint = document.getElementById('walk-hint');
+const btnWalkIn = document.getElementById('btn-walkin');
+const btnNoRoof = document.getElementById('btn-noroof');
+const btnSkirt = document.getElementById('btn-skirt');
+const btnXray = document.getElementById('btn-xray');
+const btnFrame = document.getElementById('btn-frame');
+const btnDrainage = document.getElementById('btn-drainage');
+const btnLabels = document.getElementById('btn-labels');
+
+let activeCam = 'entry';
+let walkInMode = false;
+let walkYaw = Math.PI; // Facing +Z (straight through Entry Door 1 into the house!)
+let walkPitch = 0;
+let isPointerLocked = false;
+let roofHidden = false;
+let skirtOpen = false;
+let structureOnly = false;
+let frameView = false;
+let drainageVisible = true;
+let labelsVisible = false;
+
+// 175cm person => eye height ~1.63m above whichever floor/surface they are standing on!
+const WALK_EYE_HEIGHT = 1.63;
+function walkFloorY(x, z) {
+  // Garage slab (+0.56m FFL)
+  if (x >= 0.0 && x <= 6.48 && z >= -14.13 && z <= -8.04) return 0.56;
+  // Internal Stair A (x = 3.59..4.88, z = -8.04..-5.30) stepping smoothly 0.00 -> +0.56
+  if (x >= 3.55 && x <= 4.92 && z >= -8.04 && z <= -5.25) {
+    if (z <= -6.15) return 0.56;
+    const t = Math.max(0, Math.min(1, (-5.25 - z) / 0.90));
+    return t * 0.56;
+  }
+  // Main Lower Floor Plan (0.00m FFL)
+  if (x >= 0.0 && x <= 20.0 && z >= -8.04 && z <= 0.0) {
+    if (x <= 13.25 || z >= -6.68 || (x <= 15.3 && z >= -6.38)) return 0.0;
+  }
+  // Recessed Entry Porch & extended approach landing slab (0.00m)
+  if (x >= 13.15 && x <= 17.15 && z >= -8.25 && z <= -5.75) return 0.0;
+  // Rear Deck (-0.02m)
+  if (x >= 13.15 && x <= 20.0 && z >= 0.0 && z <= 2.28) return -0.02;
+  // Exterior ground / driveway
+  const h = terrainHeight(x, z);
+  return h;
+}
+
+let needsRender = true;
+function requestRender(updateShadows = false) {
+  needsRender = true;
+  if (updateShadows) renderer.shadowMap.needsUpdate = true;
+}
+
+controls.addEventListener('change', () => requestRender());
+
+function updateEngineeringUI() {
+  const isSubfloorMode =
+    activeCam === 'subfloor' || activeCam === 'underdeck' || skirtOpen || structureOnly || frameView;
+  engPanel.classList.toggle('visible', isSubfloorMode);
+  btnWalkIn.classList.toggle('active', walkInMode);
+  btnNoRoof.classList.toggle('active', roofHidden);
+  btnSkirt.classList.toggle('active', skirtOpen);
+  btnXray.classList.toggle('active', structureOnly);
+  btnFrame.classList.toggle('active', frameView);
+  btnDrainage.classList.toggle('active', drainageVisible);
+  btnLabels.classList.toggle('active', labelsVisible);
+
+  house.visible = !structureOnly && !frameView;
+  if (house.userData.roofGroup) {
+    house.userData.roofGroup.visible = !roofHidden;
+  }
+  if (house.userData.setDoorsOpen) {
+    house.userData.setDoorsOpen(walkInMode);
+  }
+  framing.setVisible(frameView);
+  subfloor.setSkirtVisible(!skirtOpen && !structureOnly && !frameView);
+  subfloor.setDrainageVisible(drainageVisible);
+  subfloor.setLabelsVisible(labelsVisible);
+  subfloor.setInspectionLight(isSubfloorMode ? 2.8 : 0.75);
+
+  controls.enabled = !walkInMode;
+  controls.minDistance = walkInMode ? 0.12 : 0.35;
+  crosshair.classList.toggle('visible', walkInMode && isPointerLocked);
+  walkHint.classList.toggle('visible', walkInMode);
+  if (walkInMode) {
+    walkHint.textContent = isPointerLocked
+      ? 'Walk-In (175cm) · Move mouse to look · WASD walk · Shift faster · Esc for cursor'
+      : 'Walk-In (175cm) · Click anywhere to lock mouse & look around · WASD walk';
+  } else if (document.pointerLockElement === renderer.domElement) {
+    document.exitPointerLock();
+  }
+  requestRender(true);
+}
+
+let animFrom = null;
+let animTo = null;
+let animT = 1;
+
+function setCameraPreset(name, instant = false) {
+  const p = CAMERA_PRESETS[name] || CAMERA_PRESETS.entry;
+  activeCam = name;
+  walkInMode = false;
+  document.querySelectorAll('[data-cam]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cam === name);
+  });
+
+  // Automatically enable labels when entering subfloor view if user hasn't explicitly toggled them
+  updateEngineeringUI();
+
+  if (instant) {
+    camera.position.set(...p.pos);
+    controls.target.set(...p.target);
+    camera.fov = p.fov;
+    camera.updateProjectionMatrix();
+    controls.update();
+    animT = 1;
+    requestRender();
+    return;
+  }
+
+  animFrom = {
+    pos: camera.position.clone(),
+    target: controls.target.clone(),
+    fov: camera.fov,
+  };
+  animTo = {
+    pos: new THREE.Vector3(...p.pos),
+    target: new THREE.Vector3(...p.target),
+    fov: p.fov,
+  };
+  animT = 0;
+}
+
+document.querySelectorAll('[data-cam]').forEach((btn) => {
+  btn.addEventListener('click', () => setCameraPreset(btn.dataset.cam, false));
+});
+
+btnWalkIn.addEventListener('click', () => {
+  walkInMode = !walkInMode;
+  if (walkInMode) {
+    structureOnly = false;
+    frameView = false;
+    roofHidden = false;
+    document.querySelectorAll('[data-cam]').forEach((b) => b.classList.remove('active'));
+    // Place 175cm person right outside open Front Entry Door 1 looking straight inside (+Z)
+    animT = 1;
+    camera.position.set(14.0, WALK_EYE_HEIGHT, -6.95);
+    camera.fov = 64;
+    camera.updateProjectionMatrix();
+    walkYaw = Math.PI; // -Z forward rotated PI => +Z straight through Door 1!
+    walkPitch = -0.04;
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(walkPitch, walkYaw, 0);
+    // Request game-style mouse look immediately on click!
+    renderer.domElement.requestPointerLock?.();
+  } else {
+    // Sync OrbitControls target cleanly ahead of camera when exiting Walk-In
+    const fwd = new THREE.Vector3();
+    camera.getWorldDirection(fwd);
+    controls.target.copy(camera.position).addScaledVector(fwd, 3.0);
+    camera.fov = 42;
+    camera.updateProjectionMatrix();
+  }
+  updateEngineeringUI();
+});
+
+// Game-style Pointer Lock mouse look (no click-hold needed in Walk-In mode!)
+renderer.domElement.addEventListener('click', () => {
+  if (walkInMode && document.pointerLockElement !== renderer.domElement) {
+    renderer.domElement.requestPointerLock?.();
+  }
+});
+
+document.addEventListener('pointerlockchange', () => {
+  isPointerLocked = document.pointerLockElement === renderer.domElement;
+  updateEngineeringUI();
+});
+
+window.addEventListener('mousemove', (e) => {
+  if (!walkInMode || !isPointerLocked) return;
+  const sens = 0.0022;
+  walkYaw -= e.movementX * sens;
+  walkPitch = Math.max(-1.42, Math.min(1.42, walkPitch - e.movementY * sens));
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(walkPitch, walkYaw, 0);
+  requestRender();
+});
+
+btnNoRoof.addEventListener('click', () => {
+  roofHidden = !roofHidden;
+  if (roofHidden) {
+    structureOnly = false;
+    frameView = false;
+    // Glide up to a crisp dollhouse overview so you can look straight into all the rooms!
+    if (camera.position.y < 8.0) {
+      animFrom = {
+        pos: camera.position.clone(),
+        target: controls.target.clone(),
+        fov: camera.fov,
+      };
+      animTo = {
+        pos: new THREE.Vector3(22.5, 16.5, 11.5),
+        target: new THREE.Vector3(10.0, 0.8, -5.0),
+        fov: 42,
+      };
+      animT = 0;
+    }
+  }
+  updateEngineeringUI();
+});
+
+btnSkirt.addEventListener('click', () => {
+  skirtOpen = !skirtOpen;
+  updateEngineeringUI();
+});
+
+btnXray.addEventListener('click', () => {
+  structureOnly = !structureOnly;
+  if (structureOnly) frameView = false;
+  if (structureOnly && activeCam !== 'subfloor' && activeCam !== 'underdeck') {
+    animFrom = {
+      pos: camera.position.clone(),
+      target: controls.target.clone(),
+      fov: camera.fov,
+    };
+    animTo = {
+      pos: new THREE.Vector3(24.5, 6.2, 8.8),
+      target: new THREE.Vector3(10.0, -0.4, -4.2),
+      fov: 44,
+    };
+    animT = 0;
+  }
+  updateEngineeringUI();
+});
+
+btnFrame.addEventListener('click', () => {
+  frameView = !frameView;
+  if (frameView) structureOnly = false;
+  if (frameView && activeCam !== 'subfloor' && activeCam !== 'underdeck') {
+    animFrom = {
+      pos: camera.position.clone(),
+      target: controls.target.clone(),
+      fov: camera.fov,
+    };
+    animTo = {
+      pos: new THREE.Vector3(26.5, 8.2, 10.5),
+      target: new THREE.Vector3(10.0, 1.4, -4.2),
+      fov: 44,
+    };
+    animT = 0;
+  }
+  updateEngineeringUI();
+});
+
+btnDrainage.addEventListener('click', () => {
+  drainageVisible = !drainageVisible;
+  updateEngineeringUI();
+});
+
+btnLabels.addEventListener('click', () => {
+  labelsVisible = !labelsVisible;
+  updateEngineeringUI();
+});
+
+document.querySelectorAll('[data-mood]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const mood = btn.dataset.mood;
+    document.querySelectorAll('[data-mood]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.mood === mood);
+    });
+    lighting.applyMood(mood);
+    bloomPass.strength = mood === 'dusk' ? 0.24 : mood === 'golden' ? 0.11 : 0.04;
+    requestRender(true);
+  });
+});
+
+// =========================================================
+// FREE-ROAM KEYBOARD EXPLORATION (WASD / ARROWS + Q / E)
+// Lets users walk/crawl smoothly anywhere under the house!
+// =========================================================
+const keys = new Set();
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (['w', 'a', 's', 'd', 'q', 'e', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) {
+    keys.add(k);
+    // Cancel camera preset tween if user starts manually walking
+    animT = 1;
+  }
+});
+window.addEventListener('keyup', (e) => {
+  keys.delete(e.key.toLowerCase());
+});
+
+const moveForward = new THREE.Vector3();
+const moveRight = new THREE.Vector3();
+const moveDelta = new THREE.Vector3();
+
+function applyKeyboardWalk(dt) {
+  if (keys.size === 0 && !walkInMode) return;
+
+  // Realistic human walking speed in Walk-In mode (2.4 m/s, Shift 4.2 m/s), precision in subfloor, faster outside
+  const insideSubfloor = !walkInMode && camera.position.y < 0.0;
+  const walkSpeed = keys.has('shift') ? 4.2 : 2.4;
+  const speed = (walkInMode ? walkSpeed : insideSubfloor ? 2.6 : 6.5) * dt;
+
+  camera.getWorldDirection(moveForward);
+  moveForward.y = 0;
+  if (moveForward.lengthSq() > 1e-6) moveForward.normalize();
+  moveRight.crossVectors(moveForward, camera.up).normalize();
+
+  moveDelta.set(0, 0, 0);
+  if (keys.has('w') || keys.has('arrowup')) moveDelta.addScaledVector(moveForward, speed);
+  if (keys.has('s') || keys.has('arrowdown')) moveDelta.addScaledVector(moveForward, -speed);
+  if (keys.has('d') || keys.has('arrowright')) moveDelta.addScaledVector(moveRight, speed);
+  if (keys.has('a') || keys.has('arrowleft')) moveDelta.addScaledVector(moveRight, -speed);
+  if (!walkInMode) {
+    if (keys.has('e')) moveDelta.y += speed * 0.7;
+    if (keys.has('q')) moveDelta.y -= speed * 0.7;
+  }
+
+  if (moveDelta.lengthSq() > 0) {
+    camera.position.add(moveDelta);
+    if (!walkInMode) controls.target.add(moveDelta);
+  }
+
+  // In Walk-In mode (175cm person), keep eye height smoothly locked at floorY + 1.63m across rooms, Stair A, Garage, Deck & Yard!
+  if (walkInMode) {
+    const targetEyeY = walkFloorY(camera.position.x, camera.position.z) + WALK_EYE_HEIGHT;
+    const dy = targetEyeY - camera.position.y;
+    if (Math.abs(dy) > 1e-4) {
+      camera.position.y += dy * Math.min(1, dt * 10);
+      requestRender();
+    }
+    camera.rotation.order = 'YXZ';
+    camera.rotation.set(walkPitch, walkYaw, 0);
+  }
+  if (moveDelta.lengthSq() > 0) requestRender();
+}
+
+const initCam = params.get('cam') || 'entry';
+const initMood = params.get('mood') || 'golden';
+if (params.get('skirt') === 'open') skirtOpen = true;
+if (params.get('structure') === '1') structureOnly = true;
+if (params.get('labels') === '1') labelsVisible = true;
+
+if (initMood !== 'golden') {
+  lighting.applyMood(initMood);
+  document.querySelectorAll('[data-mood]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.mood === initMood);
+  });
+}
+setCameraPreset(initCam, true);
+
+window.__HIGHVIEW = {
+  setCamera: (name) => setCameraPreset(name, true),
+  setMood: (mood) => {
+    lighting.applyMood(mood);
+    requestRender(true);
+  },
+  setSkirtOpen: (open) => {
+    skirtOpen = open;
+    updateEngineeringUI();
+  },
+  setStructureOnly: (only) => {
+    structureOnly = only;
+    updateEngineeringUI();
+  },
+  setLabels: (vis) => {
+    labelsVisible = vis;
+    updateEngineeringUI();
+  },
+  renderNow: () => {
+    renderer.shadowMap.needsUpdate = true;
+    composer.render();
+  },
+  // Dev aid: place the orbit camera at an arbitrary position/target (used for screenshots).
+  setView: (pos, target) => {
+    camera.position.set(...pos);
+    controls.target.set(...target);
+    controls.update();
+    requestRender();
+  },
+};
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  requestRender();
+});
+
+const clock = new THREE.Clock();
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (animT < 1 && animFrom && animTo) {
+    animT = Math.min(1, animT + dt * 1.8);
+    const ease = 1 - Math.pow(1 - animT, 3);
+    camera.position.lerpVectors(animFrom.pos, animTo.pos, ease);
+    controls.target.lerpVectors(animFrom.target, animTo.target, ease);
+    camera.fov = THREE.MathUtils.lerp(animFrom.fov, animTo.fov, ease);
+    camera.updateProjectionMatrix();
+    needsRender = true;
+  }
+  applyKeyboardWalk(dt);
+  if (!walkInMode && controls.update()) {
+    needsRender = true;
+  }
+  if (needsRender) {
+    composer.render();
+    needsRender = false;
+  }
+}
+
+animate();
