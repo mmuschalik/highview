@@ -2991,13 +2991,8 @@ export function buildHouse(textures, lighting) {
           color: 0xfff1d6, emissive: 0xffe2b8, emissiveIntensity: 1.6, roughness: 0.4,
         });
 
-        // Architectural Floor Lamp in the NE corner beside the Office desk (replaces ceiling spotlight)
+        // Reusable Architectural Floor Lamp (matte-black base & stem, brushed-brass collar, warm linen drum shade)
         {
-          const lx = 12.68, lz = -7.58;
-          const lampGroup = new THREE.Group();
-          lampGroup.name = 'Office_Floor_Lamp';
-          lampGroup.position.set(lx, floorY, lz);
-
           const matLampBlack = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.42, metalness: 0.45 });
           const matLampBrass = new THREE.MeshStandardMaterial({ color: 0xc8a45a, roughness: 0.30, metalness: 0.80 });
           const matLampShade = new THREE.MeshStandardMaterial({
@@ -3018,35 +3013,43 @@ export function buildHouse(textures, lighting) {
             matLampBulb.emissiveIntensity = mood === 'dusk' ? 2.4 : mood === 'golden' ? 1.8 : 0.3;
           });
 
-          // Weighted circular matte-black base
-          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.022, 28), matLampBlack);
-          base.position.y = 0.011;
-          base.castShadow = true;
-          base.receiveShadow = true;
-          lampGroup.add(base);
+          const addFloorLamp = (name, lx, lz) => {
+            const lampGroup = new THREE.Group();
+            lampGroup.name = name;
+            lampGroup.position.set(lx, floorY, lz);
 
-          // Slender vertical stem + brushed-brass collar
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 1.46, 16), matLampBlack);
-          stem.position.y = 0.022 + 0.73;
-          stem.castShadow = true;
-          lampGroup.add(stem);
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.022, 28), matLampBlack);
+            base.position.y = 0.011;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            lampGroup.add(base);
 
-          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.045, 16), matLampBrass);
-          collar.position.y = 1.49;
-          lampGroup.add(collar);
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 1.46, 16), matLampBlack);
+            stem.position.y = 0.022 + 0.73;
+            stem.castShadow = true;
+            lampGroup.add(stem);
 
-          // Warm linen drum shade + glowing inner bulb
-          const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.195, 0.28, 28, 1, true), matLampShade);
-          shade.position.y = 1.56;
-          shade.castShadow = true;
-          lampGroup.add(shade);
+            const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.045, 16), matLampBrass);
+            collar.position.y = 1.49;
+            lampGroup.add(collar);
 
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), matLampBulb);
-          bulb.position.y = 1.54;
-          lampGroup.add(bulb);
+            const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.195, 0.28, 28, 1, true), matLampShade);
+            shade.position.y = 1.56;
+            shade.castShadow = true;
+            lampGroup.add(shade);
 
-          group.add(lampGroup);
-          lighting?.addWarmLight([lx, floorY + 1.54, lz], 1.6, 5.0, 0xffa042);
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), matLampBulb);
+            bulb.position.y = 1.54;
+            lampGroup.add(bulb);
+
+            group.add(lampGroup);
+            lighting?.addWarmLight([lx, floorY + 1.54, lz], 1.6, 5.0, 0xffa042);
+          };
+
+          // 1) Office NE corner beside desk (replaces ceiling spotlight)
+          addFloorLamp('Office_Floor_Lamp', 12.68, -7.58);
+          // 2) Next to Entrance Door 1 (just behind the interior timber screen, clear of door swing)
+          addFloorLamp('Entry_Floor_Lamp', 15.55, -5.85);
         }
         addBox(0.012, 0.006, len - 0.10, xw - 0.22, floorY + 1.342, zm, matTaskLED);
         // Monitor on a slim stand, keyboard + laptop
