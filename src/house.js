@@ -1325,6 +1325,20 @@ export function buildHouse(textures, lighting) {
       addBox(4.28, 0.012, 2.88, 10.94, 0.066, -6.48, matCarpet, false, true); // Office / Bed 4 carpet
     }
 
+    // Flat 2700mm Entry ceiling + upper bulkhead closing up to the raked roof (in roofGroup for No Roof mode!)
+    const entryCeilH = 2.70; // 2700mm entry ceiling height
+    {
+      const eX0 = 13.15, eX1 = 15.20, eZ0 = -6.22, eZ1 = -5.00;
+      const eW = eX1 - eX0, eD = eZ1 - eZ0;
+      addBox(eW, 0.08, eD, (eX0 + eX1) / 2, entryCeilH + 0.04, (eZ0 + eZ1) / 2, matInteriorCeiling, false, true, roofGroup);
+      // Bulkhead fascia panels from 2700mm up to raked ceiling along east (x = 15.18) and south (z = -5.02) edges
+      const rakedAt = (z) => (mainRoofY(-6.4) + mainRoofY(-0.2)) / 2 - 0.48 - 0.041 - (z + 3.30) * Math.tan((10.0 * Math.PI) / 180);
+      const bhSouthH = Math.max(0.1, rakedAt(eZ1) - entryCeilH);
+      addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup);
+      const bhEastH = Math.max(0.1, rakedAt((eZ0 + eZ1) / 2) - entryCeilH);
+      addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup);
+    }
+
     // Flat ceiling over bedroom / wet-area / office wing (in roofGroup for No Roof dollhouse mode!)
     addBox(13.05, 0.08, 7.20, 6.72, ceilH + 0.04, -3.82, matInteriorCeiling, false, true, roofGroup);
 
@@ -1647,6 +1661,122 @@ export function buildHouse(textures, lighting) {
     addBox(0.56, 0.44, 1.06, 13.48, 0.22, -5.62, matInteriorWall); // Bench base / shoe storage
     addBox(0.60, 0.05, 1.08, 13.50, 0.46, -5.62, matWarmOak);      // Warm oak seat top (600mm deep, 460mm seat height)
 
+    // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above bench
+    {
+      const mirrorGroup = new THREE.Group();
+      mirrorGroup.name = 'Entry_Rectangle_Mirror';
+      const mx = 13.212, my = 1.42, mz = -5.45;
+      const mw = 0.64, mh = 1.20, frameT = 0.022, frameD = 0.028;
+      const matMirrorGlass = new THREE.MeshPhysicalMaterial({
+        color: 0xdce4ea,
+        metalness: 0.94,
+        roughness: 0.04,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.6,
+      });
+      const matMirrorFrame = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.38, metalness: 0.55 });
+
+      const glass = new THREE.Mesh(new THREE.BoxGeometry(0.010, mh - frameT * 2, mw - frameT * 2), matMirrorGlass);
+      glass.position.set(mx + 0.010, my, mz);
+      mirrorGroup.add(glass);
+
+      // 4 slim matte-black rectangular frame rails
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(frameD, frameT, mw), matMirrorFrame);
+      topBar.position.set(mx + frameD / 2, my + mh / 2 - frameT / 2, mz);
+      topBar.castShadow = true;
+      mirrorGroup.add(topBar);
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(frameD, frameT, mw), matMirrorFrame);
+      botBar.position.set(mx + frameD / 2, my - mh / 2 + frameT / 2, mz);
+      botBar.castShadow = true;
+      mirrorGroup.add(botBar);
+      const northBar = new THREE.Mesh(new THREE.BoxGeometry(frameD, mh, frameT), matMirrorFrame);
+      northBar.position.set(mx + frameD / 2, my, mz - mw / 2 + frameT / 2);
+      northBar.castShadow = true;
+      mirrorGroup.add(northBar);
+      const southBar = new THREE.Mesh(new THREE.BoxGeometry(frameD, mh, frameT), matMirrorFrame);
+      southBar.position.set(mx + frameD / 2, my, mz + mw / 2 - frameT / 2);
+      southBar.castShadow = true;
+      mirrorGroup.add(southBar);
+
+      group.add(mirrorGroup);
+    }
+
+    // About Space Alessia Pendant (Ø100mm x 405mm H rippled champagne glass, Ø100mm x 25mm canopy, matte-black cord & brass cap)
+    // Hung from the 2700mm entry ceiling near the west entry wall right beside the rectangular mirror
+    {
+      const alessia = new THREE.Group();
+      alessia.name = 'Entry_Alessia_Pendant';
+      const ax = 13.48, az = -5.94;
+      const shadeTopY = 1.85;
+      const shadeH = 0.405;
+      const shadeCenterY = shadeTopY - shadeH / 2;
+
+      const matAlessiaBlack = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.50 });
+      const matAlessiaBrass = new THREE.MeshStandardMaterial({ color: 0xc8a45a, roughness: 0.28, metalness: 0.82 });
+      const matAlessiaGlass = new THREE.MeshPhysicalMaterial({
+        color: 0xe8cfa8,
+        emissive: 0xffb35c,
+        emissiveIntensity: 0.45,
+        roughness: 0.16,
+        metalness: 0.04,
+        transmission: 0.55,
+        transparent: true,
+        opacity: 0.78,
+        ior: 1.5,
+        thickness: 0.02,
+        side: THREE.DoubleSide,
+      });
+      const matAlessiaBulb = new THREE.MeshStandardMaterial({
+        color: 0xfff5e0,
+        emissive: 0xffc470,
+        emissiveIntensity: 2.2,
+        roughness: 0.2,
+      });
+      lighting?.onMoodChange?.((mood) => {
+        matAlessiaGlass.emissiveIntensity = mood === 'dusk' ? 0.85 : mood === 'golden' ? 0.45 : 0.10;
+        matAlessiaBulb.emissiveIntensity = mood === 'dusk' ? 3.0 : mood === 'golden' ? 2.2 : 0.35;
+      });
+
+      // Ø100mm x 25mm ceiling canopy flush on 2700mm entry ceiling
+      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.025, 24), matAlessiaBlack);
+      canopy.position.set(ax, entryCeilH - 0.0125, az);
+      alessia.add(canopy);
+
+      // Slim suspension cord from canopy to pendant top cap
+      const cordLen = Math.max(0.08, (entryCeilH - 0.025) - (shadeTopY + 0.045));
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, cordLen, 10), matAlessiaBlack);
+      cord.position.set(ax, shadeTopY + 0.045 + cordLen / 2, az);
+      alessia.add(cord);
+
+      // Brushed-brass top cap & E27 lamp holder
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.055, 20), matAlessiaBrass);
+      cap.position.set(ax, shadeTopY + 0.022, az);
+      cap.castShadow = true;
+      alessia.add(cap);
+
+      // Ø100mm x 405mm H rippled/fluted champagne glass cylinder shade
+      const glassBody = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, shadeH, 28, 1, true), matAlessiaGlass);
+      glassBody.position.set(ax, shadeCenterY, az);
+      alessia.add(glassBody);
+
+      // Subtle Art-Deco vertical glass ripples (12 slim translucent flutes around Ø100mm shade)
+      for (let i = 0; i < 12; i++) {
+        const ang = (i / 12) * Math.PI * 2;
+        const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, shadeH - 0.01, 8), matAlessiaGlass);
+        rib.position.set(ax + Math.cos(ang) * 0.049, shadeCenterY, az + Math.sin(ang) * 0.049);
+        alessia.add(rib);
+      }
+
+      // Warm glowing E27 tubular filament bulb inside the glass shade
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 16), matAlessiaBulb);
+      bulb.position.set(ax, shadeTopY - 0.12, az);
+      alessia.add(bulb);
+
+      group.add(alessia);
+      lighting?.addWarmLight([ax, shadeCenterY, az], 1.7, 5.2, 0xffa448);
+    }
+
     // Door 6 (870W internal Garage entry door @ x=4.24, z=-8.04) + Stair A (x=3.59..4.88) starting closer to Hallway
     addBox(0.036, 2.08, 0.24, 3.80, 0.56 + 1.04, -8.04, matDoorJamb);
     addBox(0.036, 2.08, 0.24, 4.67, 0.56 + 1.04, -8.04, matDoorJamb);
@@ -1688,10 +1818,10 @@ export function buildHouse(textures, lighting) {
       group.add(stepLightGroup);
     }
 
-    // Inside Entry SCREEN (x = 15.16, z = -6.14..-5.06) — beside Door 1 east jamb (14.92), stops in line with Hallway NW wall (z = -5.00)!
+    // Inside Entry SCREEN (x = 15.16, z = -6.14..-5.06) — beside Door 1 east jamb (14.92), full height to 2700mm entry ceiling!
     for (let i = 0; i < 9; i++) {
       const sz = -6.12 + i * 0.13;
-      addBox(0.07, ceilH, 0.045, 15.16, ceilH / 2, sz, matTimberV);
+      addBox(0.07, entryCeilH, 0.045, 15.16, entryCeilH / 2, sz, matTimberV);
     }
 
     // Wall-mounted 65" TV + low oak console under the high window W9 (z = -6.44, x = 17.55) facing into Living room!
