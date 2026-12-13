@@ -2570,16 +2570,12 @@ export function buildHouse(textures, lighting) {
       mirror.name = 'Main_Bath_Orb_900_Mirror';
       group.add(mirror);
 
-      // 1x About Space Forte Wall Light with Yosh Camilla Glass (Ø120mm x 120mm ribbed champagne glass)
-      // Mounted flush on the side wall of the vanity (south tiled wall z = -5.06, x = 5.38 — clear of Door 5!)
+      // 2x About Space Forte Wall Lights with Yosh Camilla Glass (Ø120mm x 120mm ribbed champagne glass)
+      // Mounted symmetrically on the west tiled wall (x = wallX) flanking close to both sides of the Orb 900 mirror
       const matCamillaWallBulb = new THREE.MeshStandardMaterial({
         color: 0xfff3dc, emissive: 0xffc88a, emissiveIntensity: 1.9, roughness: 0.25,
       });
       {
-        const cw = new THREE.Group();
-        cw.name = 'Forte_Yosh_Camilla_Main_Bath';
-        cw.position.set(5.38, 1.65, -5.06);
-
         const matCWBase = new THREE.MeshStandardMaterial({ color: 0x1d1f23, roughness: 0.42, metalness: 0.35 });
         // Translucent champagne ribbed glass (no `transmission` -> avoids full extra opaque render pass!)
         const matCWGlass = new THREE.MeshStandardMaterial({
@@ -2587,36 +2583,43 @@ export function buildHouse(textures, lighting) {
           transparent: true, opacity: 0.50, depthWrite: false, envMapIntensity: 1.4,
         });
 
-        // Forte circular matte-black wall base (Ø85mm x 22mm) + screw-on Yosh collar projecting straight out (-Z)
-        const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.0425, 0.0425, 0.022, 24), matCWBase);
-        bp.rotation.x = Math.PI / 2;
-        bp.position.z = -0.011;
-        cw.add(bp);
-        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.020, 20), matCWBase);
-        collar.rotation.x = Math.PI / 2;
-        collar.position.z = -0.030;
-        cw.add(collar);
+        [bz - 0.58, bz + 0.58].forEach((lz, idx) => {
+          const cw = new THREE.Group();
+          cw.name = `Forte_Yosh_Camilla_Main_Bath_${idx + 1}`;
+          cw.position.set(wallX, mirrorY, lz);
+          cw.rotation.y = -Math.PI / 2; // local -Z projects straight out (+X) from west tiled wall
 
-        // Warm glowing bulb inside the screw-on Yosh Camilla ribbed glass dome (Ø120mm x 120mm)
-        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), matCamillaWallBulb);
-        bulb.position.z = -0.078;
-        cw.add(bulb);
+          // Forte circular matte-black wall base (Ø85mm x 22mm) + screw-on Yosh collar projecting straight out
+          const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.0425, 0.0425, 0.022, 24), matCWBase);
+          bp.rotation.x = Math.PI / 2;
+          bp.position.z = -0.011;
+          cw.add(bp);
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.020, 20), matCWBase);
+          collar.rotation.x = Math.PI / 2;
+          collar.position.z = -0.030;
+          cw.add(collar);
 
-        // Yosh Camilla Ø120mm x 120mm ribbed glass dome projecting straight out along -Z
-        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.060, 28, 18), matCWGlass);
-        dome.scale.set(1.0, 1.0, 1.05);
-        dome.position.z = -0.095;
-        cw.add(dome);
-        for (let r = 0; r < 16; r++) {
-          const ang = (r / 16) * Math.PI * 2;
-          const rib = new THREE.Mesh(new THREE.TorusGeometry(0.060, 0.0032, 6, 20, Math.PI), matCWGlass);
-          rib.rotation.y = Math.PI / 2;
-          rib.rotation.x = ang;
-          rib.position.z = -0.095;
-          cw.add(rib);
-        }
+          // Warm glowing bulb inside the screw-on Yosh Camilla ribbed glass dome (Ø120mm x 120mm)
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), matCamillaWallBulb);
+          bulb.position.z = -0.078;
+          cw.add(bulb);
 
-        group.add(cw);
+          // Yosh Camilla Ø120mm x 120mm ribbed glass dome
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.060, 28, 18), matCWGlass);
+          dome.scale.set(1.0, 1.0, 1.05);
+          dome.position.z = -0.095;
+          cw.add(dome);
+          for (let r = 0; r < 16; r++) {
+            const ang = (r / 16) * Math.PI * 2;
+            const rib = new THREE.Mesh(new THREE.TorusGeometry(0.060, 0.0032, 6, 20, Math.PI), matCWGlass);
+            rib.rotation.y = Math.PI / 2;
+            rib.rotation.x = ang;
+            rib.position.z = -0.095;
+            cw.add(rib);
+          }
+
+          group.add(cw);
+        });
       }
       const mbLight = new THREE.PointLight(0xffc88a, 1.4, 5.0, 1.8);
       mbLight.position.set(6.22, 2.25, -6.50);
