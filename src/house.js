@@ -2991,35 +2991,62 @@ export function buildHouse(textures, lighting) {
           color: 0xfff1d6, emissive: 0xffe2b8, emissiveIntensity: 1.6, roughness: 0.4,
         });
 
-        // About Space Binocolo (Single) surface-mounted cylindrical spotlight on ceiling just above Office desk
-        // (Matte Sand Black aluminium: Ø70mm ceiling canopy + single Ø70mm x 130mm adjustable GU10 head)
+        // Architectural Floor Lamp in the NE corner beside the Office desk (replaces ceiling spotlight)
         {
-          const matBinocolo = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.48, metalness: 0.28 });
-          const binocolo = new THREE.Group();
-          binocolo.name = 'Binocolo_Office_Desk';
-          binocolo.position.set(12.78, ceilH, zm);
+          const lx = 12.68, lz = -7.58;
+          const lampGroup = new THREE.Group();
+          lampGroup.name = 'Office_Floor_Lamp';
+          lampGroup.position.set(lx, floorY, lz);
 
-          const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.024, 24), matBinocolo);
-          canopy.position.y = -0.012;
-          canopy.castShadow = true;
-          binocolo.add(canopy);
+          const matLampBlack = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.42, metalness: 0.45 });
+          const matLampBrass = new THREE.MeshStandardMaterial({ color: 0xc8a45a, roughness: 0.30, metalness: 0.80 });
+          const matLampShade = new THREE.MeshStandardMaterial({
+            color: 0xf4ead8,
+            emissive: 0xffb35c,
+            emissiveIntensity: 0.65,
+            roughness: 0.88,
+            side: THREE.DoubleSide,
+          });
+          const matLampBulb = new THREE.MeshStandardMaterial({
+            color: 0xfff6e5,
+            emissive: 0xffc675,
+            emissiveIntensity: 1.8,
+            roughness: 0.2,
+          });
+          lighting?.onMoodChange?.((mood) => {
+            matLampShade.emissiveIntensity = mood === 'dusk' ? 1.05 : mood === 'golden' ? 0.65 : 0.12;
+            matLampBulb.emissiveIntensity = mood === 'dusk' ? 2.4 : mood === 'golden' ? 1.8 : 0.3;
+          });
 
-          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.026, 12), matBinocolo);
-          stem.position.y = -0.036;
-          binocolo.add(stem);
+          // Weighted circular matte-black base
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.022, 28), matLampBlack);
+          base.position.y = 0.011;
+          base.castShadow = true;
+          base.receiveShadow = true;
+          lampGroup.add(base);
 
-          const head = new THREE.Group();
-          head.position.y = -0.095;
-          head.rotation.z = 0.14; // subtly angled toward desk surface (+X)
-          const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.125, 24), matBinocolo);
-          barrel.castShadow = true;
-          head.add(barrel);
-          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.006, 20), matTaskLED);
-          lens.position.y = -0.061;
-          head.add(lens);
-          binocolo.add(head);
+          // Slender vertical stem + brushed-brass collar
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.013, 1.46, 16), matLampBlack);
+          stem.position.y = 0.022 + 0.73;
+          stem.castShadow = true;
+          lampGroup.add(stem);
 
-          group.add(binocolo);
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.045, 16), matLampBrass);
+          collar.position.y = 1.49;
+          lampGroup.add(collar);
+
+          // Warm linen drum shade + glowing inner bulb
+          const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.195, 0.28, 28, 1, true), matLampShade);
+          shade.position.y = 1.56;
+          shade.castShadow = true;
+          lampGroup.add(shade);
+
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.036, 16, 12), matLampBulb);
+          bulb.position.y = 1.54;
+          lampGroup.add(bulb);
+
+          group.add(lampGroup);
+          lighting?.addWarmLight([lx, floorY + 1.54, lz], 1.6, 5.0, 0xffa042);
         }
         addBox(0.012, 0.006, len - 0.10, xw - 0.22, floorY + 1.342, zm, matTaskLED);
         // Monitor on a slim stand, keyboard + laptop
