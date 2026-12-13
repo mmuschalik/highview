@@ -816,6 +816,17 @@ export function buildHouse(textures, lighting) {
     entrySlab.receiveShadow = true;
     group.add(entrySlab);
 
+    // Entry porch soffit recessed matte-black downlight bezel + warm LED puck under main roof soffit
+    {
+      const porchY = mainRoofY(-7.15) - 0.10;
+      const porchBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.018, 18), matFrame);
+      porchBezel.position.set(14.41, porchY + 0.006, -7.15);
+      roofGroup.add(porchBezel);
+      const porchLed = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.012, 16), matWarmLED);
+      porchLed.position.set(14.41, porchY, -7.15);
+      roofGroup.add(porchLed);
+    }
+
     // Reusable Up/Down Cylindrical Architectural Pillar Light helper
     // (Matte-black wall plate + stand-off + Ø72mm x 240mm cylinder + top/bottom warm LED lenses + warm wall-wash)
     {
@@ -1653,8 +1664,22 @@ export function buildHouse(textures, lighting) {
       // (WIR downlights come from the PD26221-16 lighting layout.)
     }
 
-    // Office / Bed 4 built-in STORE cupboard (x = 8.78..9.38, z = -7.90..-5.89), full length per PD26221-05
-    addBox(0.60, 2.15, 2.01, 9.08, 1.075, -6.895, matIntDoor); // Built-in Store cupboard along Office west wall
+    // Bedroom 4 / Office built-in WARDROBE along west wall (x = 8.78..9.38, z = -7.90..-5.89, 2010mm W x 2150mm H x 600mm D)
+    // Sliding doors with top track, centre reveal & slim matte-black vertical pulls facing +X into Bedroom 4 / Office
+    {
+      const robeGroup = new THREE.Group();
+      robeGroup.name = 'Bed_4_Wardrobe';
+      const rx = 9.08, rf = 9.38, rz = -6.895, rw = 2.01, rh = 2.15, rd = 0.60;
+      addBox(rd, rh, rw, rx, 0.06 + rh / 2, rz, matJapandiCab, true, true, robeGroup);
+      // Sliding door centre reveal + top & bottom tracks + 2 vertical matte-black pulls
+      addBox(0.012, rh - 0.06, 0.006, rf + 0.006, 0.06 + rh / 2, rz, matFrame, false, false, robeGroup);
+      addBox(0.012, 0.010, rw - 0.02, rf + 0.006, 0.06 + rh - 0.02, rz, matFrame, false, false, robeGroup);
+      addBox(0.012, 0.010, rw - 0.02, rf + 0.006, 0.06 + 0.015, rz, matFrame, false, false, robeGroup);
+      for (const pz of [rz - rw / 2 + 0.09, rz + rw / 2 - 0.09]) {
+        addBox(0.020, 0.36, 0.018, rf + 0.014, 0.06 + 1.05, pz, matFrame, true, false, robeGroup);
+      }
+      group.add(robeGroup);
+    }
 
     // ENTRY built-in drop-zone BENCH to the RIGHT of Entry Door 1 (x = 13.20..13.80, 600mm deep, z = -6.16..-5.08)
     // Aligned flush at 600mm with the Cooktop Bench & Fridge (FR) along the x = 13.15 wall, completely clear of Door 1 (x = 13.90)!
@@ -2316,13 +2341,8 @@ export function buildHouse(textures, lighting) {
       wallTileZ(-5.059, 4.935, 5.80);              // Hall wall either side of Door 5 — full
       wallTileZ(-5.059, 6.73, 7.505);
 
-      // PWDR / WC (x 7.615..8.675, z -7.93..-5.055) + basin nook (x 8.785..9.355, z -5.78..-5.055) — 900mm high
-      wallTileZ(-7.926, 7.615, 8.675, TOILET_H);   // North wall behind WC — 900mm
-      wallTileX(9.351, -5.78, -5.055, TOILET_H);   // Nook east wall behind basin — 900mm
-      wallTileX(7.619, -7.93, -5.055, TOILET_H);   // West wall (Door 4 opens against it) — 900mm
-      wallTileX(8.671, -7.93, -5.835, TOILET_H);   // East wall up to the nook — 900mm
-      wallTileZ(-5.776, 8.73, 9.355, TOILET_H);    // Nook north wall — 900mm
-      wallTileZ(-5.059, 8.785, 9.355, TOILET_H);   // Nook hall wall — 900mm
+      // PWDR / WC: floor tiled + ONLY the north wall behind the toilet tiled full height up to ceiling
+      wallTileZ(-7.926, 7.615, 8.675, FULL);       // North wall behind WC — full height to ceiling
     }
 
     // Helper: ABI Elysian Minimal Wall Basin Mixer & Spout Set in Brushed Nickel
@@ -2570,62 +2590,70 @@ export function buildHouse(textures, lighting) {
       mirror.name = 'Main_Bath_Orb_900_Mirror';
       group.add(mirror);
 
-      // 2x About Space Forte Wall Lights with Yosh Camilla Glass (Ø120mm x 120mm ribbed champagne glass)
-      // Stacked vertically on the side wall next to the mirror (south tiled wall z = -5.06, x = 5.14 — close to the mirror wall!)
-      const matCamillaWallBulb = new THREE.MeshStandardMaterial({
-        color: 0xfff3dc, emissive: 0xffc88a, emissiveIntensity: 1.9, roughness: 0.25,
+      // 1x About Space Alessia Pendant (Ø100mm x 405mm H rippled champagne glass, Ø100mm x 25mm canopy)
+      // Hung from the 2550mm Main Bathroom ceiling beside the 900mm Orb mirror over the south end of the vanity
+      const matBathAlessiaBulb = new THREE.MeshStandardMaterial({
+        color: 0xfff5e0, emissive: 0xffc470, emissiveIntensity: 2.2, roughness: 0.2,
+      });
+      const matBathAlessiaGlass = new THREE.MeshStandardMaterial({
+        color: 0xe8cfa8, emissive: 0xffb35c, emissiveIntensity: 0.45,
+        roughness: 0.16, metalness: 0.06,
+        transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 1.4,
+        side: THREE.DoubleSide,
       });
       {
-        const matCWBase = new THREE.MeshStandardMaterial({ color: 0x1d1f23, roughness: 0.42, metalness: 0.35 });
-        // Translucent champagne ribbed glass (no `transmission` -> avoids full extra opaque render pass!)
-        const matCWGlass = new THREE.MeshStandardMaterial({
-          color: 0xf7e7cf, roughness: 0.14, metalness: 0.08,
-          transparent: true, opacity: 0.50, depthWrite: false, envMapIntensity: 1.4,
-        });
+        const alessiaBath = new THREE.Group();
+        alessiaBath.name = 'Main_Bath_Alessia_Pendant';
+        const ax = 5.18, az = -5.26;
+        const shadeTopY = 1.825;
+        const shadeH = 0.405;
+        const shadeCenterY = shadeTopY - shadeH / 2;
 
-        [1.42, 1.82].forEach((ly, idx) => {
-          const cw = new THREE.Group();
-          cw.name = `Forte_Yosh_Camilla_Main_Bath_${idx + 1}`;
-          cw.position.set(5.14, ly, -5.06); // close to west mirror wall (x = 4.943), stacked vertically on south tiled wall
+        const matABBlack = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.50 });
+        const matABBrass = new THREE.MeshStandardMaterial({ color: 0xc8a45a, roughness: 0.28, metalness: 0.82 });
 
-          // Forte circular matte-black wall base (Ø85mm x 22mm) + screw-on Yosh collar projecting straight out (-Z)
-          const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.0425, 0.0425, 0.022, 24), matCWBase);
-          bp.rotation.x = Math.PI / 2;
-          bp.position.z = -0.011;
-          cw.add(bp);
-          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.020, 20), matCWBase);
-          collar.rotation.x = Math.PI / 2;
-          collar.position.z = -0.030;
-          cw.add(collar);
+        // Ø100mm x 25mm ceiling canopy flush on 2550mm Main Bathroom ceiling
+        const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.025, 24), matABBlack);
+        canopy.position.set(ax, ceilH - 0.0125, az);
+        alessiaBath.add(canopy);
 
-          // Warm glowing bulb inside the screw-on Yosh Camilla ribbed glass dome (Ø120mm x 120mm)
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), matCamillaWallBulb);
-          bulb.position.z = -0.078;
-          cw.add(bulb);
+        // Slim suspension cord
+        const cordLen = Math.max(0.08, (ceilH - 0.025) - (shadeTopY + 0.045));
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, cordLen, 10), matABBlack);
+        cord.position.set(ax, shadeTopY + 0.045 + cordLen / 2, az);
+        alessiaBath.add(cord);
 
-          // Yosh Camilla Ø120mm x 120mm ribbed glass dome projecting straight out along -Z
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.060, 28, 18), matCWGlass);
-          dome.scale.set(1.0, 1.0, 1.05);
-          dome.position.z = -0.095;
-          cw.add(dome);
-          for (let r = 0; r < 16; r++) {
-            const ang = (r / 16) * Math.PI * 2;
-            const rib = new THREE.Mesh(new THREE.TorusGeometry(0.060, 0.0032, 6, 20, Math.PI), matCWGlass);
-            rib.rotation.y = Math.PI / 2;
-            rib.rotation.x = ang;
-            rib.position.z = -0.095;
-            cw.add(rib);
-          }
+        // Brushed-brass top cap & lamp holder
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.055, 20), matABBrass);
+        cap.position.set(ax, shadeTopY + 0.022, az);
+        cap.castShadow = true;
+        alessiaBath.add(cap);
 
-          group.add(cw);
-        });
+        // Ø100mm x 405mm H rippled/fluted champagne glass cylinder shade
+        const glassBody = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, shadeH, 28, 1, true), matBathAlessiaGlass);
+        glassBody.position.set(ax, shadeCenterY, az);
+        alessiaBath.add(glassBody);
+        for (let i = 0; i < 12; i++) {
+          const ang = (i / 12) * Math.PI * 2;
+          const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, shadeH - 0.01, 8), matBathAlessiaGlass);
+          rib.position.set(ax + Math.cos(ang) * 0.049, shadeCenterY, az + Math.sin(ang) * 0.049);
+          alessiaBath.add(rib);
+        }
+
+        // Warm glowing E27 tubular filament bulb inside
+        const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 16), matBathAlessiaBulb);
+        bulb.position.set(ax, shadeTopY - 0.12, az);
+        alessiaBath.add(bulb);
+
+        group.add(alessiaBath);
       }
       const mbLight = new THREE.PointLight(0xffc88a, 1.4, 5.0, 1.8);
       mbLight.position.set(6.22, 2.25, -6.50);
       group.add(mbLight);
       lighting?.onMoodChange?.((mood) => {
         const mult = mood === 'dusk' ? 1.8 : mood === 'golden' ? 1.0 : 0.2;
-        matCamillaWallBulb.emissiveIntensity = mood === 'dusk' ? 2.4 : mood === 'golden' ? 1.6 : 0.3;
+        matBathAlessiaGlass.emissiveIntensity = mood === 'dusk' ? 0.85 : mood === 'golden' ? 0.45 : 0.10;
+        matBathAlessiaBulb.emissiveIntensity = mood === 'dusk' ? 3.0 : mood === 'golden' ? 2.2 : 0.35;
         mbLight.intensity = 1.4 * mult;
       });
     }
@@ -2859,13 +2887,101 @@ export function buildHouse(textures, lighting) {
         if (sides[1]) addBedside(at(0.25), zc + w / 2 + 0.30, dir);
       };
 
-      // Master (x 0.22–3.59): King 1.83 x 2.03 on the SW wall with 2 bedside tables + warm table lamps (replaces Damar wall lights)
-      addBed('Master_Bed', 0.22, -1.85, 1.83, 2.03, [true, true]);
+      // Master (x 0.22–3.59): King 1.83 x 2.03 on the SW wall, centred between the plan's
+      // bedside GPOs (z = -3.40 / -1.10). Foot ends at x≈2.35, leaving the WIR opening
+      // (x 2.44–3.59 on the north wall) and a 1.2m path to the east wall clear.
+      // Master: no bedside tables (they crowded Door 8 to the Ensuite). Bed shifted 0.4m
+      // toward the window (centre z -1.85) so there is ~1.1m clear in front of Door 8, with
+      // wall-mounted reading lights either side of the headboard instead.
+      addBed('Master_Bed', 0.22, -1.85, 1.83, 2.03, [false, false]);
       // 55" Wall-mounted Master TV + slim bracket on the opposite dividing wall (x = 3.54, centred at z = -1.85 facing bed)
       {
         const matMasterTV = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.16, metalness: 0.45 });
         addBox(0.024, 0.30, 0.44, 3.537 - 0.012, 1.42, -1.85, matFrame);        // low-profile wall mount bracket
         addBox(0.036, 0.70, 1.23, 3.537 - 0.042, 1.42, -1.85, matMasterTV);     // 55" slim wall-mounted TV
+      }
+      // 2x About Space Damar 200mm LED Wall Lights beside the Master King bed
+      // Sculptural organic veined white alabaster/marble disc (Ø200mm) with warm diffused ambient wall halo
+      {
+        const damarTex = (() => {
+          const c = document.createElement('canvas');
+          c.width = 512; c.height = 512;
+          const ctx = c.getContext('2d');
+          const grad = ctx.createRadialGradient(256, 256, 24, 256, 256, 256);
+          grad.addColorStop(0, '#fff9ef');
+          grad.addColorStop(0.65, '#f6efe2');
+          grad.addColorStop(1, '#e6dccb');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 512, 512);
+          const veins = [
+            [[40, 140], [180, 210], [340, 170], [480, 260]],
+            [[20, 310], [160, 270], [310, 350], [490, 320]],
+            [[110, 40], [220, 190], [260, 360], [390, 480]],
+            [[370, 50], [300, 180], [210, 290], [90, 460]],
+          ];
+          for (const v of veins) {
+            ctx.beginPath();
+            ctx.moveTo(v[0][0], v[0][1]);
+            ctx.bezierCurveTo(v[1][0], v[1][1], v[2][0], v[2][1], v[3][0], v[3][1]);
+            ctx.strokeStyle = 'rgba(148, 136, 120, 0.24)';
+            ctx.lineWidth = 6;
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(115, 102, 86, 0.16)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = 4;
+          return tex;
+        })();
+
+        const matDamarMarble = new THREE.MeshStandardMaterial({
+          map: damarTex,
+          color: 0xfff8ee,
+          emissive: 0xffd59c,
+          emissiveMap: damarTex,
+          emissiveIntensity: 0.85,
+          roughness: 0.32,
+          metalness: 0.02,
+        });
+        const matDamarBack = new THREE.MeshStandardMaterial({
+          color: 0xd8d4cc,
+          roughness: 0.35,
+          metalness: 0.65,
+        });
+        const matDamarHalo = new THREE.MeshBasicMaterial({
+          color: 0xffd89e,
+          transparent: true,
+          opacity: 0.24,
+          depthWrite: false,
+        });
+
+        const zc = -1.85, half = (1.83 + 0.10) / 2, y = 0.06 + 1.28;
+        [zc - half - 0.22, zc + half + 0.22].forEach((z, idx) => {
+          const sconce = new THREE.Group();
+          sconce.name = `Damar_Wall_Light_Master_${idx + 1}`;
+          sconce.position.set(0.22, y, z);
+
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.022, 24), matDamarBack);
+          collar.rotation.z = -Math.PI / 2;
+          collar.position.x = 0.011;
+          sconce.add(collar);
+
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.102, 32, 20), matDamarMarble);
+          dome.scale.set(0.26, 1.0, 0.96);
+          dome.position.x = 0.036;
+          dome.castShadow = true;
+          dome.receiveShadow = true;
+          sconce.add(dome);
+
+          const halo = new THREE.Mesh(new THREE.RingGeometry(0.088, 0.195, 32), matDamarHalo);
+          halo.rotation.y = Math.PI / 2;
+          halo.position.x = 0.003;
+          sconce.add(halo);
+
+          group.add(sconce);
+        });
       }
       // Kids' rooms (Bed 2 x 3.59–6.68, Bed 3 x 6.68–9.77; both z -4.00..-0.22):
       //   - ROBE on the hall wall where PD26221-05 draws it (Bed 2 west of Door 9, Bed 3
@@ -3454,8 +3570,8 @@ export function buildHouse(textures, lighting) {
       group.add(trim);
     }
 
-    // Recessed matte-black downlight bezels + warm LED baffles under deck eaves (plus 1 above deck stairs)
-    for (const [lx, lz] of [[16.2, 1.3], [18.6, 1.3], [13.10, 1.66]]) {
+    // Recessed matte-black downlight bezels + warm LED baffles under deck eaves (1 centred on deck + 1 above deck stairs)
+    for (const [lx, lz] of [[17.4, 1.3], [13.10, 1.66]]) {
       const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.018, 18), matFrame);
       bezel.position.set(lx, mainRoofY(lz) - 0.068, lz);
       roofGroup.add(bezel);

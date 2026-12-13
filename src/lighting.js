@@ -48,14 +48,14 @@ export function setupLighting(scene, renderer) {
   }
 
   // Rich 2700K warm amber interior & architectural accent lighting (warm glow visible in every window!)
+  addWarmLight([14.41, 3.95, -7.15], 3.2, 7.2, 0xff9230); // Entry porch soffit warm amber downlight
   addWarmLight([17.3, 2.25, -2.2], 5.5, 10.5, 0xff9634);  // Dining interior warm golden glow
   addWarmLight([17.5, 2.30, -4.8], 4.8, 10.0, 0xff922e);  // Living interior warm golden glow
   addWarmLight([14.8, 2.15, -1.8], 3.6, 8.5, 0xff9a3a);   // Kitchen interior glow
   addWarmLight([11.0, 1.95, -1.6], 3.4, 7.5, 0xff9a3a);   // Utility/W1 warm interior glow!
   addWarmLight([7.8, 1.95, -1.8], 2.8, 7.0, 0xff9a3a);    // Bed 3 warm interior glow
   addWarmLight([4.8, 1.95, -1.8], 2.8, 7.0, 0xff9a3a);    // Bed 2 warm interior glow
-  addWarmLight([16.2, 2.75, 1.25], 2.4, 6.2, 0xff9a3c);   // Covered deck eaves downlight 1
-  addWarmLight([18.6, 2.75, 1.25], 2.4, 6.2, 0xff9a3c);   // Covered deck eaves downlight 2
+  addWarmLight([17.4, 2.75, 1.25], 2.6, 6.8, 0xff9a3c);   // Covered deck eaves downlight (single centred)
 
   let currentEnvRT = null;
 
