@@ -871,9 +871,8 @@ export function buildHouse(textures, lighting) {
       addPillarLight('Entry_Pillar_Light_1', 13.72, 1.80, -6.40, 0);
       addPillarLight('Entry_Pillar_Light_2', 15.10, 1.80, -6.40, 0);
 
-      // 2x Pillar Lights: right side of Garage door (1800mm above garage ground = 2.36m, x = 6.50)
-      // and left pillar light moved to Office NW wall right beside the vertical timber battens (x = 12.75, z = -8.15)
-      addPillarLight('Garage_Pillar_Light_Battens', 12.75, 1.80, -8.15, 0);
+      // 2x Pillar Lights flanking Garage Panel-Lift Door at 1800mm above garage ground level (0.56 + 1.80 = 2.36m, wall face x = 6.50)
+      addPillarLight('Garage_Pillar_Light_1', 6.50, 0.56 + 1.80, -8.34, -Math.PI / 2);
       addPillarLight('Garage_Pillar_Light_2', 6.50, 0.56 + 1.80, -13.84, -Math.PI / 2);
     }
 
@@ -1695,136 +1694,10 @@ export function buildHouse(textures, lighting) {
       addBox(0.07, ceilH, 0.045, 15.16, ceilH / 2, sz, matTimberV);
     }
 
-    // Beautiful framed artwork on Living room north wall under window W9 (z = -6.44, x = 17.55) above low oak console
-    addBox(1.85, 0.42, 0.42, 17.55, 0.21, -6.24, matWarmOak); // Low oak console
-    {
-      const artGroup = new THREE.Group();
-      artGroup.name = 'Living_North_Wall_Artwork';
-      artGroup.position.set(17.55, 1.38, -6.44);
-
-      const artW = 1.56, artH = 1.02;
-      // Procedural painterly Tasmanian landscape artwork (warm ochre, eucalyptus sage, coastal slate & golden mist)
-      const canvas = document.createElement('canvas');
-      canvas.width = 1024;
-      canvas.height = 670;
-      const ctx = canvas.getContext('2d');
-
-      // Soft warm cream-gold sky gradient
-      const skyGrad = ctx.createLinearGradient(0, 0, 0, 400);
-      skyGrad.addColorStop(0, '#e9dfd0');
-      skyGrad.addColorStop(0.55, '#f2e3c6');
-      skyGrad.addColorStop(1, '#e0b887');
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, 1024, 670);
-
-      // Soft glowing sun disc in upper-right mist
-      const sunGrad = ctx.createRadialGradient(735, 195, 18, 735, 195, 150);
-      sunGrad.addColorStop(0, 'rgba(255, 245, 220, 0.95)');
-      sunGrad.addColorStop(0.45, 'rgba(244, 198, 132, 0.55)');
-      sunGrad.addColorStop(1, 'rgba(244, 198, 132, 0)');
-      ctx.fillStyle = sunGrad;
-      ctx.fillRect(520, 30, 420, 340);
-
-      // Distant misty Tasmanian mountain ridge (slate blue-grey)
-      ctx.fillStyle = '#5c727d';
-      ctx.beginPath();
-      ctx.moveTo(0, 385);
-      ctx.bezierCurveTo(180, 290, 360, 330, 560, 265);
-      ctx.bezierCurveTo(720, 215, 860, 275, 1024, 240);
-      ctx.lineTo(1024, 670);
-      ctx.lineTo(0, 670);
-      ctx.closePath();
-      ctx.fill();
-
-      // Midground eucalyptus hills (deep sage & olive)
-      ctx.fillStyle = '#3f574b';
-      ctx.beginPath();
-      ctx.moveTo(0, 430);
-      ctx.bezierCurveTo(220, 370, 420, 445, 670, 355);
-      ctx.bezierCurveTo(830, 305, 930, 355, 1024, 340);
-      ctx.lineTo(1024, 670);
-      ctx.lineTo(0, 670);
-      ctx.closePath();
-      ctx.fill();
-
-      // Calm coastal estuary water band with warm sky reflection
-      const waterGrad = ctx.createLinearGradient(0, 445, 1024, 540);
-      waterGrad.addColorStop(0, '#365463');
-      waterGrad.addColorStop(0.55, '#597a82');
-      waterGrad.addColorStop(1, '#c89e6e');
-      ctx.fillStyle = waterGrad;
-      ctx.fillRect(0, 445, 1024, 120);
-
-      // Warm terracotta & ochre foreground headland brushstrokes
-      ctx.fillStyle = '#b96e41';
-      ctx.beginPath();
-      ctx.moveTo(0, 515);
-      ctx.bezierCurveTo(210, 480, 390, 545, 620, 535);
-      ctx.bezierCurveTo(810, 525, 920, 485, 1024, 505);
-      ctx.lineTo(1024, 670);
-      ctx.lineTo(0, 670);
-      ctx.closePath();
-      ctx.fill();
-
-      // Deep charcoal-umbral foreground earth accent
-      ctx.fillStyle = '#2d322f';
-      ctx.beginPath();
-      ctx.moveTo(0, 585);
-      ctx.bezierCurveTo(290, 555, 580, 625, 1024, 565);
-      ctx.lineTo(1024, 670);
-      ctx.lineTo(0, 670);
-      ctx.closePath();
-      ctx.fill();
-
-      // Subtle painterly horizontal texture strokes
-      for (let i = 0; i < 65; i++) {
-        ctx.fillStyle = i % 2 === 0 ? 'rgba(255, 245, 225, 0.08)' : 'rgba(30, 36, 38, 0.07)';
-        const sx = (i * 173) % 940;
-        const sy = (i * 97) % 640;
-        ctx.fillRect(sx, sy, 85 + (i % 5) * 28, 3 + (i % 3) * 2);
-      }
-
-      const artTex = new THREE.CanvasTexture(canvas);
-      artTex.colorSpace = THREE.SRGBColorSpace;
-
-      const matArtCanvas = new THREE.MeshStandardMaterial({ map: artTex, roughness: 0.72, metalness: 0.02 });
-      const matArtMatboard = new THREE.MeshStandardMaterial({ color: 0xf4f0e8, roughness: 0.90 });
-
-      // Tasmanian Oak gallery frame (outer backing + 4 mitred frame rails)
-      const frameD = 0.042, railT = 0.036;
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(artW, artH, 0.018), matArtMatboard);
-      backing.position.z = 0.009;
-      backing.castShadow = true;
-      backing.receiveShadow = true;
-      artGroup.add(backing);
-
-      const painting = new THREE.Mesh(new THREE.PlaneGeometry(artW - 0.16, artH - 0.16), matArtCanvas);
-      painting.position.z = 0.020;
-      artGroup.add(painting);
-
-      // Top, bottom, left, right warm oak frame rails
-      const topRail = new THREE.Mesh(new THREE.BoxGeometry(artW + railT * 2, railT, frameD), matWarmOak);
-      topRail.position.set(0, artH / 2 + railT / 2, frameD / 2);
-      topRail.castShadow = true;
-      artGroup.add(topRail);
-
-      const botRail = new THREE.Mesh(new THREE.BoxGeometry(artW + railT * 2, railT, frameD), matWarmOak);
-      botRail.position.set(0, -artH / 2 - railT / 2, frameD / 2);
-      botRail.castShadow = true;
-      artGroup.add(botRail);
-
-      const leftRail = new THREE.Mesh(new THREE.BoxGeometry(railT, artH, frameD), matWarmOak);
-      leftRail.position.set(-artW / 2 - railT / 2, 0, frameD / 2);
-      leftRail.castShadow = true;
-      artGroup.add(leftRail);
-
-      const rightRail = new THREE.Mesh(new THREE.BoxGeometry(railT, artH, frameD), matWarmOak);
-      rightRail.position.set(artW / 2 + railT / 2, 0, frameD / 2);
-      rightRail.castShadow = true;
-      artGroup.add(rightRail);
-
-      group.add(artGroup);
-    }
+    // Wall-mounted 65" TV + low oak console under the high window W9 (z = -6.44, x = 17.55) facing into Living room!
+    const matTVScreen = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.15, metalness: 0.45 });
+    addBox(1.48, 0.85, 0.05, 17.55, 1.32, -6.43, matTVScreen); // 65" wall-mounted TV right under W9 (sill 2.25m)
+    addBox(1.85, 0.42, 0.42, 17.55, 0.21, -6.24, matWarmOak);  // Low oak TV console
 
     // About Space Palka V2 LED Wall Lights: White aluminium (len x 15H x 80D) + 3000K warm LED glow
     {
