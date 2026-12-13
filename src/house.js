@@ -831,6 +831,54 @@ export function buildHouse(textures, lighting) {
     addSconce(12.25, 2.20, -8.17); // Office NW wall sconce beside timber bars
     addSconce(6.53, 2.40, -13.78); // Garage right-side wall pier sconce
 
+    // 2x Up/Down Cylindrical Architectural Pillar Lights flanking Entry Door 1 at 1800mm AFFL (y = 1.80)
+    // Symmetrical around Door 1 center (x = 14.41 ± 0.69 -> x = 13.72 west, x = 15.10 east; wall face z = -6.40)
+    {
+      const matPillarBody = new THREE.MeshStandardMaterial({
+        color: 0x1d2024,
+        roughness: 0.42,
+        metalness: 0.55,
+      });
+      const matPillarLED = new THREE.MeshStandardMaterial({
+        color: 0xfff3dc,
+        emissive: 0xffa84c,
+        emissiveIntensity: 1.8,
+        roughness: 0.2,
+      });
+      lighting?.onMoodChange?.((mood) => {
+        matPillarLED.emissiveIntensity = mood === 'dusk' ? 2.6 : mood === 'golden' ? 1.8 : 0.35;
+      });
+      const pillarXs = [13.72, 15.10];
+      pillarXs.forEach((px, idx) => {
+        const py = 1.80; // 1800mm AFFL
+        const wallZ = -6.40;
+        const pillar = new THREE.Group();
+        pillar.name = `Entry_Pillar_Light_${idx + 1}`;
+        // Wall mounting backplate flush against recessed charcoal entry wall
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.11, 0.016), matPillarBody);
+        plate.position.set(px, py, wallZ - 0.008);
+        plate.castShadow = true;
+        pillar.add(plate);
+        // Stand-off arm
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.036, 0.052), matPillarBody);
+        arm.position.set(px, py, wallZ - 0.036);
+        pillar.add(arm);
+        // Vertical cylindrical pillar housing (Ø72mm x 240mm H)
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.24, 24), matPillarBody);
+        cyl.position.set(px, py, wallZ - 0.068);
+        cyl.castShadow = true;
+        pillar.add(cyl);
+        // Top & bottom warm up/down LED lenses
+        for (const dy of [-0.121, 0.121]) {
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.008, 20), matPillarLED);
+          lens.position.set(px, py + dy, wallZ - 0.068);
+          pillar.add(lens);
+        }
+        group.add(pillar);
+        lighting?.addWarmLight([px, py, wallZ - 0.14], 1.1, 3.8, 0xff9a3c);
+      });
+    }
+
     // Office/Bath/PWDR NW wall (x = 6.38..13.21, z = -8.04) — Dulux Natural White plaster on south inside face!
     addBox(6.83, hOffice, 0.22, 6.38 + 6.83 / 2, hOffice / 2, -8.04, [matCharcoal, matCharcoal, matCharcoal, matCharcoal, matInteriorWall, matCharcoal]);
 
