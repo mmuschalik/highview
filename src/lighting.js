@@ -48,7 +48,6 @@ export function setupLighting(scene, renderer) {
   }
 
   // Rich 2700K warm amber interior & architectural accent lighting (warm glow visible in every window!)
-  addWarmLight([14.41, 3.95, -7.15], 3.8, 7.5, 0xff9230); // Entry porch soffit warm amber downlight (under LED puck!)
   addWarmLight([17.3, 2.25, -2.2], 5.5, 10.5, 0xff9634);  // Dining interior warm golden glow
   addWarmLight([17.5, 2.30, -4.8], 4.8, 10.0, 0xff922e);  // Living interior warm golden glow
   addWarmLight([14.8, 2.15, -1.8], 3.6, 8.5, 0xff9a3a);   // Kitchen interior glow

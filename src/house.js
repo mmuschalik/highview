@@ -816,19 +816,12 @@ export function buildHouse(textures, lighting) {
     entrySlab.receiveShadow = true;
     group.add(entrySlab);
 
-    // Entry soffit warm LED downlight puck mounted cleanly under main roof soffit
-    const led = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 16), matWarmLED);
-    led.position.set(14.41, mainRoofY(-7.15) - 0.10, -7.15);
-    group.add(led);
-
-    // Warm architectural up/down wall sconces flanking entry & garage (emissive glow, no extra PointLights)
+    // Warm architectural up/down wall sconce on garage pier (emissive glow, no extra PointLight)
     const addSconce = (sx, sy, sz) => {
       addBox(0.07, 0.24, 0.09, sx, sy, sz, matFrame);
       addBox(0.055, 0.016, 0.065, sx, sy + 0.122, sz, matWarmLED, false, false);
       addBox(0.055, 0.016, 0.065, sx, sy - 0.122, sz, matWarmLED, false, false);
     };
-    addSconce(16.05, 2.10, -6.75); // Living NW wall sconce cleanly on exterior face east of 151° corner
-    addSconce(12.25, 2.20, -8.17); // Office NW wall sconce beside timber bars
     addSconce(6.53, 2.40, -13.78); // Garage right-side wall pier sconce
 
     // 2x Up/Down Cylindrical Architectural Pillar Lights flanking Entry Door 1 at 1800mm AFFL (y = 1.80)
@@ -850,7 +843,7 @@ export function buildHouse(textures, lighting) {
       });
       const pillarXs = [13.72, 15.10];
       pillarXs.forEach((px, idx) => {
-        const py = 1.80; // 1800mm AFFL
+        const py = 1.80; // 1800mm high from porch ground (y = 0.00)
         const wallZ = -6.40;
         const pillar = new THREE.Group();
         pillar.name = `Entry_Pillar_Light_${idx + 1}`;
@@ -875,7 +868,7 @@ export function buildHouse(textures, lighting) {
           pillar.add(lens);
         }
         group.add(pillar);
-        lighting?.addWarmLight([px, py, wallZ - 0.14], 1.1, 3.8, 0xff9a3c);
+        lighting?.addWarmLight([px, py, wallZ - 0.16], 1.8, 5.5, 0xff9a3c);
       });
     }
 
