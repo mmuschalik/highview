@@ -816,16 +816,8 @@ export function buildHouse(textures, lighting) {
     entrySlab.receiveShadow = true;
     group.add(entrySlab);
 
-    // Warm architectural up/down wall sconce on garage pier (emissive glow, no extra PointLight)
-    const addSconce = (sx, sy, sz) => {
-      addBox(0.07, 0.24, 0.09, sx, sy, sz, matFrame);
-      addBox(0.055, 0.016, 0.065, sx, sy + 0.122, sz, matWarmLED, false, false);
-      addBox(0.055, 0.016, 0.065, sx, sy - 0.122, sz, matWarmLED, false, false);
-    };
-    addSconce(6.53, 2.40, -13.78); // Garage right-side wall pier sconce
-
-    // 2x Up/Down Cylindrical Architectural Pillar Lights flanking Entry Door 1 at 1800mm AFFL (y = 1.80)
-    // Symmetrical around Door 1 center (x = 14.41 ± 0.69 -> x = 13.72 west, x = 15.10 east; wall face z = -6.40)
+    // Reusable Up/Down Cylindrical Architectural Pillar Light helper
+    // (Matte-black wall plate + stand-off + Ø72mm x 240mm cylinder + top/bottom warm LED lenses + warm wall-wash)
     {
       const matPillarBody = new THREE.MeshStandardMaterial({
         color: 0x1d2024,
@@ -841,35 +833,47 @@ export function buildHouse(textures, lighting) {
       lighting?.onMoodChange?.((mood) => {
         matPillarLED.emissiveIntensity = mood === 'dusk' ? 2.6 : mood === 'golden' ? 1.8 : 0.35;
       });
-      const pillarXs = [13.72, 15.10];
-      pillarXs.forEach((px, idx) => {
-        const py = 1.80; // 1800mm high from porch ground (y = 0.00)
-        const wallZ = -6.40;
+
+      // Local fixture projects toward -Z from (0, 0, 0); rotate around Y for other wall orientations:
+      // rotY = 0 -> faces -Z (Entry Door 1); rotY = -Math.PI/2 -> faces +X (Garage Door)
+      const addPillarLight = (name, x, y, z, rotY = 0) => {
         const pillar = new THREE.Group();
-        pillar.name = `Entry_Pillar_Light_${idx + 1}`;
-        // Wall mounting backplate flush against recessed charcoal entry wall
+        pillar.name = name;
+        pillar.position.set(x, y, z);
+        pillar.rotation.y = rotY;
+
         const plate = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.11, 0.016), matPillarBody);
-        plate.position.set(px, py, wallZ - 0.008);
+        plate.position.set(0, 0, -0.008);
         plate.castShadow = true;
         pillar.add(plate);
-        // Stand-off arm
+
         const arm = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.036, 0.052), matPillarBody);
-        arm.position.set(px, py, wallZ - 0.036);
+        arm.position.set(0, 0, -0.036);
         pillar.add(arm);
-        // Vertical cylindrical pillar housing (Ø72mm x 240mm H)
+
         const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.24, 24), matPillarBody);
-        cyl.position.set(px, py, wallZ - 0.068);
+        cyl.position.set(0, 0, -0.068);
         cyl.castShadow = true;
         pillar.add(cyl);
-        // Top & bottom warm up/down LED lenses
+
         for (const dy of [-0.121, 0.121]) {
           const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.008, 20), matPillarLED);
-          lens.position.set(px, py + dy, wallZ - 0.068);
+          lens.position.set(0, dy, -0.068);
           pillar.add(lens);
         }
         group.add(pillar);
-        lighting?.addWarmLight([px, py, wallZ - 0.16], 1.8, 5.5, 0xff9a3c);
-      });
+
+        const lightOffset = new THREE.Vector3(0, 0, -0.16).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+        lighting?.addWarmLight([x + lightOffset.x, y, z + lightOffset.z], 1.8, 5.5, 0xff9a3c);
+      };
+
+      // 2x Pillar Lights flanking Entry Door 1 at 1800mm AFFL (y = 1.80, wall face z = -6.40)
+      addPillarLight('Entry_Pillar_Light_1', 13.72, 1.80, -6.40, 0);
+      addPillarLight('Entry_Pillar_Light_2', 15.10, 1.80, -6.40, 0);
+
+      // 2x Pillar Lights flanking Garage Panel-Lift Door at 1800mm above garage ground level (0.56 + 1.80 = 2.36m, wall face x = 6.50)
+      addPillarLight('Garage_Pillar_Light_1', 6.50, 0.56 + 1.80, -8.34, -Math.PI / 2);
+      addPillarLight('Garage_Pillar_Light_2', 6.50, 0.56 + 1.80, -13.84, -Math.PI / 2);
     }
 
     // Office/Bath/PWDR NW wall (x = 6.38..13.21, z = -8.04) — Dulux Natural White plaster on south inside face!
@@ -1716,15 +1720,6 @@ export function buildHouse(textures, lighting) {
       // Living TV wall: 2x Palka 400 at bottom of W9 (y = 2.25m), 30cm outside W9 frame (x = 16.20 & 18.91)
       addPalka(16.20, 2.25, -6.445, 0.40, 1, false);
       addPalka(18.91, 2.25, -6.445, 0.40, 1, false);
-      // Hallway: 2x Palka 240 on north wall (z = -4.995) opposite Bed 2 & Bed 3 robes + 1 shared hall PointLight
-      addPalka(5.35, 2.10, -4.995, 0.24, 1, false);
-      addPalka(9.05, 2.10, -4.995, 0.24, 1, false);
-      {
-        const hallPl = new THREE.PointLight(0xffc684, 0.8, 5.5, 2);
-        hallPl.position.set(7.20, 2.25, -4.50);
-        group.add(hallPl);
-        palkaLights.push(hallPl);
-      }
 
       lighting?.onMoodChange?.((mood) => {
         const mult = mood === 'dusk' ? 1.8 : mood === 'golden' ? 1.0 : 0.2;
@@ -2810,22 +2805,22 @@ export function buildHouse(textures, lighting) {
           sconce.name = `Damar_Wall_Light_Master_${idx + 1}`;
           sconce.position.set(0.22, y, z);
 
-          // Slim recessed aluminium back collar / stand-off (18mm)
-          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.022, 24), matDamarBack);
+          // Slim recessed aluminium back collar / stand-off (18mm, scaled for 100mm disc)
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.029, 0.018, 24), matDamarBack);
           collar.rotation.z = -Math.PI / 2;
-          collar.position.x = 0.011;
+          collar.position.x = 0.009;
           sconce.add(collar);
 
-          // Sculptural organic 200mm veined marble/alabaster dome-disc
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.102, 32, 20), matDamarMarble);
-          dome.scale.set(0.26, 1.0, 0.96); // gently flattened organic circular profile (~52mm total depth)
-          dome.position.x = 0.036;
+          // Sculptural organic 100mm veined marble/alabaster dome-disc
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.050, 32, 20), matDamarMarble);
+          dome.scale.set(0.32, 1.0, 0.96); // gently flattened organic circular profile (~32mm depth)
+          dome.position.x = 0.026;
           dome.castShadow = true;
           dome.receiveShadow = true;
           sconce.add(dome);
 
-          // Soft circular ambient halo washing the wall behind the Damar disc
-          const halo = new THREE.Mesh(new THREE.RingGeometry(0.088, 0.195, 32), matDamarHalo);
+          // Soft circular ambient halo washing the wall behind the 100mm Damar disc
+          const halo = new THREE.Mesh(new THREE.RingGeometry(0.044, 0.105, 32), matDamarHalo);
           halo.rotation.y = Math.PI / 2;
           halo.position.x = 0.003;
           sconce.add(halo);
@@ -3422,15 +3417,16 @@ export function buildHouse(textures, lighting) {
       group.add(trim);
     }
 
-    // Recessed matte-black downlight bezels + warm LED baffles under deck eaves
-    for (const lx of [16.2, 18.6]) {
+    // Recessed matte-black downlight bezels + warm LED baffles under deck eaves (plus 1 above deck stairs)
+    for (const [lx, lz] of [[16.2, 1.3], [18.6, 1.3], [13.10, 1.66]]) {
       const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.018, 18), matFrame);
-      bezel.position.set(lx, mainRoofY(1.3) - 0.068, 1.3);
+      bezel.position.set(lx, mainRoofY(lz) - 0.068, lz);
       roofGroup.add(bezel);
       const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.012, 16), matWarmLED);
-      puck.position.set(lx, mainRoofY(1.3) - 0.074, 1.3);
+      puck.position.set(lx, mainRoofY(lz) - 0.074, lz);
       roofGroup.add(puck);
     }
+    lighting?.addWarmLight([13.10, mainRoofY(1.66) - 0.18, 1.66], 2.2, 5.8, 0xff9a3c); // Warm downlight above deck stairs
   }
 
   // 8. Elevated Spotted-Gum Timber Deck (Original Plan Length x=13.15..20.0, 2.28m deep) + Semi-Frameless Glass Balustrade + Outer Stair Rail
