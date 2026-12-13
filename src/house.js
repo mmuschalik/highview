@@ -1847,9 +1847,9 @@ export function buildHouse(textures, lighting) {
           palkaLights.push(pl);
         }
       };
-      // Living TV wall: 2x Palka 400 at bottom of W9 (y = 2.25m), 30cm outside W9 frame (x = 16.20 & 18.91)
-      addPalka(16.20, 2.25, -6.445, 0.40, 1, false);
-      addPalka(18.91, 2.25, -6.445, 0.40, 1, false);
+      // Living TV wall: 2x Palka 400 aligned with top of W9 window (y = 2.75m), 30cm outside W9 frame (x = 16.20 & 18.91)
+      addPalka(16.20, 2.75, -6.445, 0.40, 1, false);
+      addPalka(18.91, 2.75, -6.445, 0.40, 1, false);
 
       lighting?.onMoodChange?.((mood) => {
         const mult = mood === 'dusk' ? 1.8 : mood === 'golden' ? 1.0 : 0.2;
@@ -2571,7 +2571,7 @@ export function buildHouse(textures, lighting) {
       group.add(mirror);
 
       // 2x About Space Forte Wall Lights with Yosh Camilla Glass (Ø120mm x 120mm ribbed champagne glass)
-      // Mounted symmetrically on the west tiled wall (x = wallX) flanking close to both sides of the Orb 900 mirror
+      // Stacked vertically on the side wall next to the mirror (south tiled wall z = -5.06, x = 5.14 — close to the mirror wall!)
       const matCamillaWallBulb = new THREE.MeshStandardMaterial({
         color: 0xfff3dc, emissive: 0xffc88a, emissiveIntensity: 1.9, roughness: 0.25,
       });
@@ -2583,13 +2583,12 @@ export function buildHouse(textures, lighting) {
           transparent: true, opacity: 0.50, depthWrite: false, envMapIntensity: 1.4,
         });
 
-        [bz - 0.58, bz + 0.58].forEach((lz, idx) => {
+        [1.42, 1.82].forEach((ly, idx) => {
           const cw = new THREE.Group();
           cw.name = `Forte_Yosh_Camilla_Main_Bath_${idx + 1}`;
-          cw.position.set(wallX, mirrorY, lz);
-          cw.rotation.y = -Math.PI / 2; // local -Z projects straight out (+X) from west tiled wall
+          cw.position.set(5.14, ly, -5.06); // close to west mirror wall (x = 4.943), stacked vertically on south tiled wall
 
-          // Forte circular matte-black wall base (Ø85mm x 22mm) + screw-on Yosh collar projecting straight out
+          // Forte circular matte-black wall base (Ø85mm x 22mm) + screw-on Yosh collar projecting straight out (-Z)
           const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.0425, 0.0425, 0.022, 24), matCWBase);
           bp.rotation.x = Math.PI / 2;
           bp.position.z = -0.011;
@@ -2604,7 +2603,7 @@ export function buildHouse(textures, lighting) {
           bulb.position.z = -0.078;
           cw.add(bulb);
 
-          // Yosh Camilla Ø120mm x 120mm ribbed glass dome
+          // Yosh Camilla Ø120mm x 120mm ribbed glass dome projecting straight out along -Z
           const dome = new THREE.Mesh(new THREE.SphereGeometry(0.060, 28, 18), matCWGlass);
           dome.scale.set(1.0, 1.0, 1.05);
           dome.position.z = -0.095;
@@ -2860,106 +2859,13 @@ export function buildHouse(textures, lighting) {
         if (sides[1]) addBedside(at(0.25), zc + w / 2 + 0.30, dir);
       };
 
-      // Master (x 0.22–3.59): King 1.83 x 2.03 on the SW wall, centred between the plan's
-      // bedside GPOs (z = -3.40 / -1.10). Foot ends at x≈2.35, leaving the WIR opening
-      // (x 2.44–3.59 on the north wall) and a 1.2m path to the east wall clear.
-      // Master: no bedside tables (they crowded Door 8 to the Ensuite). Bed shifted 0.4m
-      // toward the window (centre z -1.85) so there is ~1.1m clear in front of Door 8, with
-      // wall-mounted reading lights either side of the headboard instead.
-      addBed('Master_Bed', 0.22, -1.85, 1.83, 2.03, [false, false]);
+      // Master (x 0.22–3.59): King 1.83 x 2.03 on the SW wall with 2 bedside tables + warm table lamps (replaces Damar wall lights)
+      addBed('Master_Bed', 0.22, -1.85, 1.83, 2.03, [true, true]);
       // 55" Wall-mounted Master TV + slim bracket on the opposite dividing wall (x = 3.54, centred at z = -1.85 facing bed)
       {
         const matMasterTV = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.16, metalness: 0.45 });
         addBox(0.024, 0.30, 0.44, 3.537 - 0.012, 1.42, -1.85, matFrame);        // low-profile wall mount bracket
         addBox(0.036, 0.70, 1.23, 3.537 - 0.042, 1.42, -1.85, matMasterTV);     // 55" slim wall-mounted TV
-      }
-      // 2x About Space Damar 200mm LED Wall Lights beside the Master King bed
-      // Sculptural organic veined white alabaster/marble disc (Ø200mm) with warm diffused ambient wall halo
-      {
-        const damarTex = (() => {
-          const c = document.createElement('canvas');
-          c.width = 512; c.height = 512;
-          const ctx = c.getContext('2d');
-          // Warm creamy backlit alabaster/marble base
-          const grad = ctx.createRadialGradient(256, 256, 24, 256, 256, 256);
-          grad.addColorStop(0, '#fff9ef');
-          grad.addColorStop(0.65, '#f6efe2');
-          grad.addColorStop(1, '#e6dccb');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, 512, 512);
-          // Delicate organic marble/alabaster veining
-          const veins = [
-            [[40, 140], [180, 210], [340, 170], [480, 260]],
-            [[20, 310], [160, 270], [310, 350], [490, 320]],
-            [[110, 40], [220, 190], [260, 360], [390, 480]],
-            [[370, 50], [300, 180], [210, 290], [90, 460]],
-          ];
-          for (const v of veins) {
-            ctx.beginPath();
-            ctx.moveTo(v[0][0], v[0][1]);
-            ctx.bezierCurveTo(v[1][0], v[1][1], v[2][0], v[2][1], v[3][0], v[3][1]);
-            ctx.strokeStyle = 'rgba(148, 136, 120, 0.24)';
-            ctx.lineWidth = 6;
-            ctx.stroke();
-            ctx.strokeStyle = 'rgba(115, 102, 86, 0.16)';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-          }
-          const tex = new THREE.CanvasTexture(c);
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = 4;
-          return tex;
-        })();
-
-        const matDamarMarble = new THREE.MeshStandardMaterial({
-          map: damarTex,
-          color: 0xfff8ee,
-          emissive: 0xffd59c,
-          emissiveMap: damarTex,
-          emissiveIntensity: 0.85,
-          roughness: 0.32,
-          metalness: 0.02,
-        });
-        const matDamarBack = new THREE.MeshStandardMaterial({
-          color: 0xd8d4cc,
-          roughness: 0.35,
-          metalness: 0.65,
-        });
-        const matDamarHalo = new THREE.MeshBasicMaterial({
-          color: 0xffd89e,
-          transparent: true,
-          opacity: 0.24,
-          depthWrite: false,
-        });
-
-        const zc = -1.85, half = (1.83 + 0.10) / 2, y = 0.06 + 1.28;
-        [zc - half - 0.22, zc + half + 0.22].forEach((z, idx) => {
-          const sconce = new THREE.Group();
-          sconce.name = `Damar_Wall_Light_Master_${idx + 1}`;
-          sconce.position.set(0.22, y, z);
-
-          // Slim recessed aluminium back collar / stand-off (18mm)
-          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.022, 24), matDamarBack);
-          collar.rotation.z = -Math.PI / 2;
-          collar.position.x = 0.011;
-          sconce.add(collar);
-
-          // Sculptural organic 200mm veined marble/alabaster dome-disc
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.102, 32, 20), matDamarMarble);
-          dome.scale.set(0.26, 1.0, 0.96); // gently flattened organic circular profile (~52mm total depth)
-          dome.position.x = 0.036;
-          dome.castShadow = true;
-          dome.receiveShadow = true;
-          sconce.add(dome);
-
-          // Soft circular ambient halo washing the wall behind the 200mm Damar disc
-          const halo = new THREE.Mesh(new THREE.RingGeometry(0.088, 0.195, 32), matDamarHalo);
-          halo.rotation.y = Math.PI / 2;
-          halo.position.x = 0.003;
-          sconce.add(halo);
-
-          group.add(sconce);
-        });
       }
       // Kids' rooms (Bed 2 x 3.59–6.68, Bed 3 x 6.68–9.77; both z -4.00..-0.22):
       //   - ROBE on the hall wall where PD26221-05 draws it (Bed 2 west of Door 9, Bed 3
