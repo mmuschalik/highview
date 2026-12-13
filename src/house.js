@@ -1111,6 +1111,7 @@ export function buildHouse(textures, lighting) {
       ['Powder room', 9.05, -5.77, south, 1.10], // on PWDR basin nook north wall (clear of Door 4 doorway!)
       ['Office hall wall', 11.32, -5.053, north],
       ['Office east wall', 13.09, -6.34, west],
+      ['Office floor lamp', 12.50, -7.926, south, 0.30], // Double GPO @ 300mm AFFL on north wall right beside Office floor lamp
       ['Entry bench', 13.212, -6.06, east, 1.10],
       ['Master west 1', 0.228, -3.02, east],
       ['Master west 2', 0.228, -0.68, east],
