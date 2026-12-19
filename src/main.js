@@ -1,3 +1,5 @@
+import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -7,7 +9,7 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import { createTextures } from './textures.js';
-import { setupLighting } from './lighting.js';
+import { setupLighting, addDistantHills } from './lighting.js';
 import { buildHouse } from './house.js';
 import { buildSubfloor } from './subfloor.js';
 import { buildFraming } from './framing.js';
@@ -49,7 +51,7 @@ controls.minDistance = 0.35;
 controls.maxDistance = 85.0;
 
 // Architectural Post-Processing: single-pass Render -> Subtle HDR Bloom -> Film Finish -> AgX Output
-// (GTAOPass removed from interactive loop to avoid duplicate full-scene depth+normal render pass every frame)
+// The open-plan interior gets a single additional occlusion pass once movement settles.
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 
@@ -101,6 +103,27 @@ composer.addPass(new OutputPass());
 const textures = createTextures();
 const lighting = setupLighting(scene, renderer);
 const house = buildHouse(textures, lighting);
+// Keep the regular PBR glass in the GLB export. Only the browser needs a live reflection.
+function attachMirror(glass, geometry, facing, offset) {
+  const mirror = new Reflector(geometry, {
+    textureWidth: 768, textureHeight: 512, multisample: 0, clipBias: 0.001, color: 0xb5b5b5,
+  });
+  mirror.position.copy(glass.position);
+  mirror.position.x += facing * offset;
+  mirror.rotation.y = facing * Math.PI / 2;
+  const reflect = mirror.onBeforeRender;
+  mirror.onBeforeRender = (renderer, scene, view) => {
+    // Skip auxiliary cameras and the AO normal pass.
+    if (view === camera && !scene.overrideMaterial) reflect.call(mirror, renderer, scene, view);
+  };
+  glass.parent.add(mirror);
+  glass.visible = false;
+}
+const glass = house.getObjectByName('Entry mirror glass');
+const { width: mirrorDepth, height: mirrorHeight, depth: mirrorWidth } = glass.geometry.parameters;
+attachMirror(glass, new THREE.PlaneGeometry(mirrorWidth, mirrorHeight), 1, mirrorDepth / 2);
+attachMirror(house.getObjectByName('Ensuite_Eclipse_900_Mirror'), new THREE.CircleGeometry(0.45, 80), -1, 0.006);
+attachMirror(house.getObjectByName('PWDR_Mirror'), new THREE.PlaneGeometry(0.49, 0.79), -1, 0.002);
 const subfloor = buildSubfloor(textures);
 const framing = buildFraming(textures);
 const site = buildSiteAndGarden(textures, lighting);
@@ -108,6 +131,7 @@ scene.add(house);
 scene.add(subfloor.group);
 scene.add(framing.group);
 scene.add(site);
+addDistantHills(scene, lighting);
 
 // Calibrated Camera Presets (architectural + R26397 subfloor/structural exploration)
 const CAMERA_PRESETS = {
@@ -115,6 +139,46 @@ const CAMERA_PRESETS = {
     pos: [27.8, 1.78, -10.4],
     target: [16.5, 1.70, -6.2],
     fov: 40,
+  },
+  ensuite: {
+    pos: [0.69, 1.29, -3.91],
+    target: [1.14, 0.57, -7.65],
+    fov: 72,
+  },
+  office: {
+    pos: [9.70, 1.16, -6.48],
+    target: [13.07, 0.94, -6.48],
+    fov: 55,
+  },
+  entry16: {
+    pos: [14.40, 1.50, -6.22],
+    target: [14.39, 1.24, -3.00],
+    fov: 72,
+  },
+  powder: {
+    pos: [7.91, 1.23, -5.065],
+    target: [9.22, 0.95, -6.32],
+    fov: 92,
+  },
+  pantry: {
+    pos: [12.81, 1.51, -0.32],
+    target: [12.09, 1.07, -3.2],
+    fov: 74,
+  },
+  dining: {
+    pos: [17.27, 1.41, -5.45],
+    target: [17.26, 1.22, -0.22],
+    fov: 53,
+  },
+  kitchen: {
+    pos: [13.97, 1.49, -1.83],
+    target: [18.45, 0.93, -1.88],
+    fov: 55,
+  },
+  foyer: {
+    pos: [14.95, 1.48, -3.10],
+    target: [14.20, 1.30, -6.00],
+    fov: 68,
   },
   street: {
     pos: [28.0, 3.25, -2.2],
@@ -222,7 +286,7 @@ function updateEngineeringUI() {
     house.userData.roofGroup.visible = !roofHidden;
   }
   if (house.userData.setDoorsOpen) {
-    house.userData.setDoorsOpen(walkInMode);
+    house.userData.setDoorsOpen(walkInMode, activeCam);
   }
   framing.setVisible(frameView);
   subfloor.setSkirtVisible(!skirtOpen && !structureOnly && !frameView);
@@ -542,9 +606,40 @@ window.addEventListener('resize', () => {
   requestRender();
 });
 
+let interiorAO;
+let settleAt = 0;
+function nearInterior() {
+  const { x, y, z } = camera.position;
+  const living = x > 13.1 && x < 19.8 && z > -6.35 && z < -0.22;
+  const office = x > 9.4 && x < 13.07 && z > -7.93 && z < -5.05;
+  const ensuite = x > 0.22 && x < 1.73 && z > -7.93 && z < -3.8;
+  const pantry = x > 11.535 && x < 13.1 && z > -3.25 && z < -0.22;
+  const powder = x > 7.615 && x < 9.355 && z > -7.93 && z < -4.9;
+  return house.visible && !roofHidden && (living || office || ensuite || pantry || powder) && y > 0.1 && y < 2.7;
+}
+
+function renderSettledInterior() {
+  if (!interiorAO) {
+    interiorAO = new GTAOPass(scene, camera, 512, 512, undefined,
+      { radius: 0.28, thickness: 0.10, samples: 8 });
+    interiorAO.blendIntensity = 0.36;
+    composer.insertPass(interiorAO, 1);
+  }
+  interiorAO.enabled = true;
+  composer.render();
+  interiorAO.enabled = false;
+}
+
 const clock = new THREE.Clock();
+let lastMinute = -1;
 function animate() {
   requestAnimationFrame(animate);
+  const minute = Math.floor(Date.now() / 60000);
+  if (minute !== lastMinute) {
+    lastMinute = minute;
+    house.userData.updateDiningClock();
+    if (nearInterior()) needsRender = true;
+  }
   const dt = Math.min(clock.getDelta(), 0.05);
   if (animT < 1 && animFrom && animTo) {
     animT = Math.min(1, animT + dt * 1.8);
@@ -562,6 +657,10 @@ function animate() {
   if (needsRender) {
     composer.render();
     needsRender = false;
+    settleAt = nearInterior() ? performance.now() + 260 : 0;
+  } else if (settleAt && performance.now() >= settleAt) {
+    settleAt = 0;
+    if (nearInterior()) renderSettledInterior();
   }
 }
 

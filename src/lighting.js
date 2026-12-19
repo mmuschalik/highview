@@ -73,7 +73,7 @@ export function setupLighting(scene, renderer) {
       uniforms['mieDirectionalG'].value = 0.82;
       elevation = 12.2;
       azimuth = 56;
-      sunLight.color.setHex(0xffc278);
+      sunLight.color.setHex(0xffd6a2);
       sunLight.intensity = 3.6;
       hemiLight.color.setHex(0x7aaae4);
       hemiLight.groundColor.setHex(0x6e563a);
@@ -166,10 +166,50 @@ export function setupLighting(scene, renderer) {
     if (currentEnvRT) currentEnvRT.dispose();
     currentEnvRT = pmrem.fromScene(envScene, 0.03);
     scene.environment = currentEnvRT.texture;
-    scene.environmentIntensity = mood === 'dusk' ? 0.52 : 0.78;
+    scene.environmentIntensity = mood === 'dusk' ? 0.49 : 0.73;
     for (const fn of moodListeners) fn(mood);
   }
 
   applyMood('golden');
   return { applyMood, addWarmLight, warmLights, onMoodChange };
+}
+
+// Illustrative distant terrain outside the surveyed site. No shadow or reflection passes.
+export function addDistantHills(scene, lighting) {
+  const layers = [];
+  for (let layer = 0; layer < 3; layer++) {
+    const positions = [], colors = [], indices = [];
+    const radius = 100 + layer * 58;
+    const segments = 1536;
+    const base = new THREE.Color([0x73806a, 0x758687, 0x96a4ae][layer]);
+    for (let i = 0; i <= segments; i++) {
+      const angle = i * Math.PI * 2 / segments;
+      const a = angle + layer * 2.14;
+      const slope = 0.052 + 0.045 * layer + Math.sin(5*a)*0.032 +
+        Math.sin(11*a)*0.014 + Math.cos(27*a)*0.006 + Math.sin(143*a)*0.002;
+      for (let j = 0; j <= 4; j++) {
+        const r = radius - j * 8;
+        const y = j === 4 ? -32 : radius * slope - j * (4 + layer*2 + Math.sin(9*a));
+        positions.push(11+r*Math.cos(angle), y, -2+r*Math.sin(angle));
+        const tone = 0.96 - 0.1*j + 0.12*Math.sin(15*a+j) + 0.045*Math.cos(231*a);
+        colors.push(...base.clone().multiplyScalar(tone).toArray());
+        if (i && j) {
+          const k = i*5+j;
+          indices.push(k-6,k-5,k,k-6,k,k-1);
+        }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+    geo.setIndex(indices);
+    const mat = new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
+    const ridge = new THREE.Mesh(geo,mat);
+    ridge.name = 'Distant ridge';
+    scene.add(ridge);
+    layers.push(mat);
+  }
+  lighting.onMoodChange(mood => {
+    for (const material of layers) material.color.setHex(mood === 'dusk' ? 0x737e94 : 0xffffff);
+  });
 }
