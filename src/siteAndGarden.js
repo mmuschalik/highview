@@ -34,6 +34,51 @@ export function buildSiteAndGarden(textures, lighting) {
     bumpScale: 0.05,
     roughness: 0.96,
   });
+  // The painted ground map is ~5 cm per pixel. Add real-sized stones to the grey gravel areas and
+  // fine grain to lawn and mulch, fading out before they get too small to resolve.
+  matTerrain.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+      vec2 stoneHash(vec2 p) {
+        vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
+        q += dot(q, q.yzx + 33.33);
+        return fract((q.xx + q.yz) * q.zy);
+      }
+      // x: distance to the nearest stone edge, y: random shade of that stone
+      vec2 stones(vec2 p) {
+        vec2 cell = floor(p), f = fract(p);
+        float a = 8.0, b = 8.0, shade = 0.0;
+        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+          vec2 g = vec2(i, j), h = stoneHash(cell + g);
+          float d = length(g + 0.15 + 0.7 * h - f);
+          if (d < a) { b = a; a = d; shade = h.x; } else b = min(b, d);
+        }
+        return vec2(b - a, shade);
+      }`).replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec2 ground = vMapUv * vec2(100.0, 90.0);
+        float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), lo = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+        float grey = (1.0 - smoothstep(0.16, 0.30, (hi - lo) / max(hi, 0.001))) * smoothstep(0.12, 0.22, hi);
+        float px = length(fwidth(ground));
+        vec3 gravel = vec3(0.0);
+        if (grey > 0.01) {
+          // Farther off, clumps of stones stand in for single ones so it never reads as a flat slab.
+          float near = 1.0 - smoothstep(0.014, 0.05, px), mid = 1.0 - smoothstep(0.05, 0.13, px), wide = 1.0 - smoothstep(0.12, 0.35, px);
+          float shade = 0.80;
+          if (wide > 0.0 && near < 1.0) {
+            float clump = mid > 0.0 ? mix(0.5, stones(ground * 11.0).y, mid) : 0.5;
+            shade = 0.42 + 0.52 * clump + 0.24 * mix(0.5, stones(ground * 4.3 + 3.0).y, wide);
+          }
+          if (near > 0.0) {
+            vec2 s = stones(ground * 34.0), t = stones(ground * 61.0 + 7.0);
+            float big = smoothstep(0.02, 0.22, s.x) * (0.5 + 0.85 * s.y), small = smoothstep(0.02, 0.25, t.x) * (0.45 + 0.7 * t.y);
+            shade = mix(shade, max(big, small * 0.75), near);
+          }
+          gravel = vec3(0.41, 0.365, 0.30) * shade;
+        }
+        float grain = mix(1.0, 0.72 + 0.56 * stoneHash(floor(ground * vec2(260.0, 130.0))).x, 1.0 - smoothstep(0.003, 0.009, px));
+        diffuseColor.rgb = mix(diffuseColor.rgb * grain, gravel, grey);
+      }`);
+  };
 
   const matAggregate = new THREE.MeshStandardMaterial({
     map: textures.aggregate.map,

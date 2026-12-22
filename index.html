@@ -101,18 +101,34 @@
       left: 50%;
       transform: translateX(-50%);
       display: flex;
-      gap: 5px;
-      padding: 6px 8px;
+      flex-direction: column;
+      gap: 4px;
+      padding: 7px 12px;
       background: rgba(18, 21, 26, 0.80);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.12);
-      border-radius: 999px;
+      border-radius: 20px;
       z-index: 10;
-      flex-wrap: wrap;
-      justify-content: center;
       width: max-content;
       max-width: calc(100vw - 40px);
+    }
+    .controls-bar .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: center;
+    }
+    .controls-bar .group { display: none; }
+    .controls-bar .group.open {
+      display: flex;
+      order: -1;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    }
+    .controls-bar button[data-group].active {
+      background: rgba(255, 255, 255, 0.18);
+      color: #fff;
     }
     .controls-bar button {
       background: transparent;
@@ -216,38 +232,50 @@
   </div>
 
   <div class="controls-bar" id="controls-bar">
-    <button data-cam="entry" class="active">Entry</button>
-    <button data-cam="office">Office 10</button>
-    <button data-cam="bath">Main Bath</button>
-    <button data-cam="bed3">Bedroom 3</button>
-    <button data-cam="ensuite">Ensuite 11</button>
-    <button data-cam="entry16">Entry 16</button>
-    <button data-cam="hall">Hall 17</button>
-    <button data-cam="foyer">Foyer 22</button>
-    <button data-cam="powder">Powder 13</button>
-    <button data-cam="pantry">Pantry 15</button>
-    <button data-cam="dining">Dining 19</button>
-    <button data-cam="living">Living 23</button>
-    <button data-cam="kitchen">Kitchen 20</button>
-    <button data-cam="street">Street</button>
-    <button data-cam="deck">Rear Deck</button>
-    <button data-cam="aerial">Aerial</button>
-    <button data-cam="firepit">Firepit</button>
-    <div class="sep"></div>
-    <button data-cam="subfloor">Under House</button>
-    <button data-cam="underdeck">Under Deck</button>
-    <button id="btn-walkin" class="eng-toggle" title="Walk-In Mode (175cm person, all doors & garage open — WASD + Drag)">Walk-In (175cm)</button>
-    <button id="btn-noroof" class="eng-toggle" title="Hide roof & ceilings to inspect walls and interior rooms">No Roof</button>
-    <button id="btn-skirt" class="eng-toggle" title="Hide perimeter masonry skirt to see under house">Open Skirt</button>
-    <button id="btn-xray" class="eng-toggle" title="Show structural subfloor & footings only">Structure</button>
-    <button id="btn-frame" class="eng-toggle" title="Show full R26397 timber & steel wall/roof frame + subfloor">Frame</button>
-    <button id="btn-drainage" class="eng-toggle active" title="Toggle Rev04 stormwater, sewer, AG drain & pits">Drainage</button>
-    <button id="btn-labels" class="eng-toggle" title="Toggle 3D engineering callout labels">Labels</button>
-    <div class="sep"></div>
-    <button data-mood="morning">Morning</button>
-    <button data-mood="golden" class="active">Golden</button>
-    <button data-mood="dusk">Dusk</button>
-    <button data-mood="midday">Midday</button>
+    <div class="row">
+      <button data-group="rooms">Rooms</button>
+      <button data-group="outside">Outside</button>
+      <button data-group="structure">Structure</button>
+      <div class="sep"></div>
+      <button id="btn-walkin" class="eng-toggle" title="Walk-In Mode (175cm person, all doors & garage open — WASD + Drag)">Walk-In (175cm)</button>
+      <div class="sep"></div>
+      <button data-mood="morning">Morning</button>
+      <button data-mood="midday">Midday</button>
+      <button data-mood="golden" class="active">Golden</button>
+      <button data-mood="dusk">Dusk</button>
+    </div>
+    <div class="row group" id="group-rooms">
+      <button data-cam="entry16">Entry 16</button>
+      <button data-cam="foyer">Foyer 22</button>
+      <button data-cam="living">Living 23</button>
+      <button data-cam="dining">Dining 19</button>
+      <button data-cam="kitchen">Kitchen 20</button>
+      <button data-cam="pantry">Pantry 15</button>
+      <button data-cam="hall">Hall 17</button>
+      <button data-cam="master">Master</button>
+      <button data-cam="ensuite">Ensuite 11</button>
+      <button data-cam="bed3">Bedroom 3</button>
+      <button data-cam="bath">Main Bath</button>
+      <button data-cam="powder">Powder 13</button>
+      <button data-cam="office">Office 10</button>
+    </div>
+    <div class="row group" id="group-outside">
+      <button data-cam="entry" class="active">Entry</button>
+      <button data-cam="street">Street</button>
+      <button data-cam="deck">Rear Deck</button>
+      <button data-cam="firepit">Firepit</button>
+      <button data-cam="aerial">Aerial</button>
+    </div>
+    <div class="row group" id="group-structure">
+      <button data-cam="subfloor">Under House</button>
+      <button data-cam="underdeck">Under Deck</button>
+      <button id="btn-noroof" class="eng-toggle" title="Hide roof & ceilings to inspect walls and interior rooms">No Roof</button>
+      <button id="btn-skirt" class="eng-toggle" title="Hide perimeter masonry skirt to see under house">Open Skirt</button>
+      <button id="btn-xray" class="eng-toggle" title="Show structural subfloor & footings only">Structure</button>
+      <button id="btn-frame" class="eng-toggle" title="Show full R26397 timber & steel wall/roof frame + subfloor">Frame</button>
+      <button id="btn-drainage" class="eng-toggle active" title="Toggle Rev04 stormwater, sewer, AG drain & pits">Drainage</button>
+      <button id="btn-labels" class="eng-toggle" title="Toggle 3D engineering callout labels">Labels</button>
+    </div>
   </div>
   <script type="module" src="/src/main.js"></script>
 </body>

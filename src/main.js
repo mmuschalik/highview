@@ -150,6 +150,11 @@ const CAMERA_PRESETS = {
     target: [4.96, 1.32, -5.77],
     fov: 68,
   },
+  master: {
+    pos: [3.25, 1.50, -1.55],
+    target: [0.40, 0.72, -2.05],
+    fov: 66,
+  },
   bed3: {
     pos: [9.49, 1.43, -2.0825],
     target: [7.39, 0.83, -2.0825],
@@ -583,6 +588,13 @@ function applyKeyboardWalk(dt) {
   if (moveDelta.lengthSq() > 0) requestRender();
 }
 
+// Bottom bar: one group of buttons open at a time.
+function openGroup(name) {
+  document.querySelectorAll('.controls-bar .group').forEach(g => g.classList.toggle('open', g.id === `group-${name}`));
+  document.querySelectorAll('[data-group]').forEach(b => b.classList.toggle('active', b.dataset.group === name));
+}
+document.querySelectorAll('[data-group]').forEach(b => b.addEventListener('click', () => openGroup(b.dataset.group)));
+
 const initCam = params.get('cam') || 'entry';
 const initMood = params.get('mood') || 'golden';
 if (params.get('skirt') === 'open') skirtOpen = true;
@@ -596,6 +608,7 @@ if (initMood !== 'golden') {
   });
 }
 setCameraPreset(initCam, true);
+openGroup(document.querySelector(`[data-cam="${initCam}"]`)?.closest('.group')?.id.slice(6) ?? 'outside');
 
 window.__HIGHVIEW = {
   setCamera: (name) => setCameraPreset(name, true),
