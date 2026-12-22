@@ -9,7 +9,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 import { createTextures } from './textures.js';
-import { setupLighting, addDistantHills } from './lighting.js';
+import { setupLighting } from './lighting.js';
+import { addLandscape } from './landscape.js';
 import { buildHouse } from './house.js';
 import { buildSubfloor } from './subfloor.js';
 import { buildFraming } from './framing.js';
@@ -41,7 +42,7 @@ container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 400);
+const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.08, 45000); // far enough for Mt Arthur
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.06;
@@ -51,8 +52,12 @@ controls.minDistance = 0.35;
 controls.maxDistance = 85.0;
 
 // Architectural Post-Processing: single-pass Render -> Subtle HDR Bloom -> Film Finish -> AgX Output
-// The open-plan interior gets a single additional occlusion pass once movement settles.
-const composer = new EffectComposer(renderer);
+// Ambient occlusion runs on every rendered frame so contact shading never pops in or out.
+// The canvas `antialias` flag has no effect on offscreen targets, so MSAA is requested here.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, {
+  type: THREE.HalfFloatType, samples: 4,
+}));
+composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 
 const bloomPass = new UnrealBloomPass(
@@ -106,7 +111,7 @@ const house = buildHouse(textures, lighting);
 // Keep the regular PBR glass in the GLB export. Only the browser needs a live reflection.
 function attachMirror(glass, geometry, facing, offset) {
   const mirror = new Reflector(geometry, {
-    textureWidth: 768, textureHeight: 512, multisample: 0, clipBias: 0.001, color: 0xb5b5b5,
+    textureWidth: 768, textureHeight: 512, multisample: 4, clipBias: 0.001, color: 0xb5b5b5,
   });
   mirror.position.copy(glass.position);
   mirror.position.x += facing * offset;
@@ -131,7 +136,7 @@ scene.add(house);
 scene.add(subfloor.group);
 scene.add(framing.group);
 scene.add(site);
-addDistantHills(scene, lighting);
+const landscape = addLandscape(scene, lighting);
 
 // Calibrated Camera Presets (architectural + R26397 subfloor/structural exploration)
 const CAMERA_PRESETS = {
@@ -139,6 +144,16 @@ const CAMERA_PRESETS = {
     pos: [27.8, 1.78, -10.4],
     target: [16.5, 1.70, -6.2],
     fov: 40,
+  },
+  bath: {
+    pos: [6.40, 1.53, -6.19],
+    target: [4.96, 1.32, -5.77],
+    fov: 68,
+  },
+  bed3: {
+    pos: [9.49, 1.43, -2.0825],
+    target: [7.39, 0.83, -2.0825],
+    fov: 65,
   },
   ensuite: {
     pos: [0.69, 1.29, -3.91],
@@ -155,6 +170,11 @@ const CAMERA_PRESETS = {
     target: [14.39, 1.24, -3.00],
     fov: 72,
   },
+  hall: {
+    pos: [12.98, 1.52, -4.50],
+    target: [5.15, 1.44, -4.50],
+    fov: 68,
+  },
   powder: {
     pos: [7.91, 1.23, -5.065],
     target: [9.22, 0.95, -6.32],
@@ -165,10 +185,20 @@ const CAMERA_PRESETS = {
     target: [12.09, 1.07, -3.2],
     fov: 74,
   },
+  living: {
+    pos: [16.61, 1.73, -0.52],
+    target: [17.36, 1.08, -5.45],
+    fov: 68,
+  },
   dining: {
     pos: [17.27, 1.41, -5.45],
     target: [17.26, 1.22, -0.22],
     fov: 53,
+  },
+  cooktop: {
+    pos: [16.99, 1.53, -2.02],
+    target: [13.21, 1.32, -2.02],
+    fov: 46,
   },
   kitchen: {
     pos: [13.97, 1.49, -1.83],
@@ -587,7 +617,7 @@ window.__HIGHVIEW = {
   },
   renderNow: () => {
     renderer.shadowMap.needsUpdate = true;
-    composer.render();
+    renderFrame();
   },
   // Dev aid: place the orbit camera at an arbitrary position/target (used for screenshots).
   setView: (pos, target) => {
@@ -606,28 +636,45 @@ window.addEventListener('resize', () => {
   requestRender();
 });
 
-let interiorAO;
-let settleAt = 0;
 function nearInterior() {
   const { x, y, z } = camera.position;
   const living = x > 13.1 && x < 19.8 && z > -6.35 && z < -0.22;
+  const bedrooms = x > 0.22 && x < 9.8 && z > -3.95 && z < -0.22;
+  const hall = x > 3.59 && x < 13.1 && z > -5.05 && z < -4.0;
   const office = x > 9.4 && x < 13.07 && z > -7.93 && z < -5.05;
+  const bath = x > 4.935 && x < 7.505 && z > -7.93 && z < -5.055;
   const ensuite = x > 0.22 && x < 1.73 && z > -7.93 && z < -3.8;
   const pantry = x > 11.535 && x < 13.1 && z > -3.25 && z < -0.22;
   const powder = x > 7.615 && x < 9.355 && z > -7.93 && z < -4.9;
-  return house.visible && !roofHidden && (living || office || ensuite || pantry || powder) && y > 0.1 && y < 2.7;
+  return house.visible && !roofHidden && (living || bedrooms || hall || office || bath || ensuite || pantry || powder) && y > 0.1 && y < 2.7;
 }
 
-function renderSettledInterior() {
-  if (!interiorAO) {
-    interiorAO = new GTAOPass(scene, camera, 512, 512, undefined,
-      { radius: 0.28, thickness: 0.10, samples: 8 });
-    interiorAO.blendIntensity = 0.36;
-    composer.insertPass(interiorAO, 1);
-  }
-  interiorAO.enabled = true;
+const aoPass = new GTAOPass(scene, camera, 512, 512, undefined, { samples: 8 });
+aoPass.normalMaterial.side = THREE.DoubleSide; // blinds are single planes seen from both sides
+// The normal/depth pass ignores opacity and alpha maps. Leave out glass, leaf cards
+// and labels so they do not occlude as solid rectangles, and the surrounding land, which is
+// too far away for the sampling radius and would darken evenly.
+const sky = scene.getObjectByName('Sky');
+const hideNonMeshes = aoPass.overrideVisibility;
+aoPass.overrideVisibility = function () {
+  hideNonMeshes.call(this);
+  landscape.visible = false;
+  sky.visible = false;
+  scene.traverse((object) => {
+    const { material } = object;
+    if (object.isSprite || material?.transparent || material?.alphaTest > 0) object.visible = false;
+  });
+};
+composer.insertPass(aoPass, 1);
+
+function renderFrame() {
+  // Tight contact shadows indoors, broader occlusion under eaves and around planting outside.
+  const interior = nearInterior();
+  aoPass.updateGtaoMaterial(interior
+    ? { radius: 0.50, thickness: 0.25, scale: 1.5 }
+    : { radius: 0.70, thickness: 0.40, scale: 1.2 });
+  aoPass.blendIntensity = interior ? 0.80 : 0.70;
   composer.render();
-  interiorAO.enabled = false;
 }
 
 const clock = new THREE.Clock();
@@ -655,12 +702,8 @@ function animate() {
     needsRender = true;
   }
   if (needsRender) {
-    composer.render();
+    renderFrame();
     needsRender = false;
-    settleAt = nearInterior() ? performance.now() + 260 : 0;
-  } else if (settleAt && performance.now() >= settleAt) {
-    settleAt = 0;
-    if (nearInterior()) renderSettledInterior();
   }
 }
 

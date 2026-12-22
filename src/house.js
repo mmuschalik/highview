@@ -1,8 +1,10 @@
+import { sofaFinishes, fabric, mediaWall, palkaWash } from './living.js';
 import { powderVanity } from './powder.js';
-import { furnishPantry, shelfHeights, shelfThickness } from './pantry.js';
+import { concealedStripWash, furnishPantry, shelfHeights, shelfThickness } from './pantry.js';
 import { driftVanity, ensuiteTextiles, ceramicWC } from './ensuite.js';
 import { furnishOffice } from './office.js';
 import { mineralFinishes, mapPlaster } from './plaster.js';
+import { addBedding } from './bedding.js';
 import { addDiningClock, addPeninsula, furnishDining, styleKitchen, wovenMaterial } from './kitchen.js';
 import { addEntryJoinery } from './entryFinishes.js';
 import * as THREE from 'three';
@@ -457,14 +459,14 @@ export function buildHouse(textures, lighting) {
   const matWetTile = makeStoneTile(2, 2, 4242);      // floors: 600 x 600
   const matWetWallTile = makeStoneTile(2, 2, 977);   // walls: 600 x 600 (all wet-area tiles 600x600)
 
-  // Interior materials in windowless rooms: take the blue hemisphere "sky" fill as a
+  // Interior materials: take the blue hemisphere "sky" fill as a
   // warm-neutral ambient of the same brightness, so up-facing surfaces (floors, basins,
   // bench tops) don't turn blue. Only these materials are patched; exterior is untouched.
-  const warmSkyFill = (mat) => {
+  const warmSkyFill = (mat, tint = '1.0, 0.94, 0.86') => {
     const hemiLine = 'irradiance += getHemisphereLightIrradiance( hemisphereLights[ i ], geometryNormal );';
     // Same treatment for the sky environment map (scene.environment), which is the main
     // source of the blue: diffuse IBL and reflections become warm-neutral, same brightness.
-    const warm = (e) => `( vec3( dot( ${e}, vec3( 0.299, 0.587, 0.114 ) ) ) * vec3( 1.0, 0.94, 0.86 ) )`;
+    const warm = (e) => `( vec3( dot( ${e}, vec3( 0.299, 0.587, 0.114 ) ) ) * vec3( ${tint} ) )`;
     mat.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <lights_fragment_begin>',
@@ -478,11 +480,25 @@ export function buildHouse(textures, lighting) {
             .replace('radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
               `{ vec3 iRad = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ); radiance += ${warm('iRad')}; }`));
     };
-    mat.customProgramCacheKey = () => 'warmSkyFill';
+    mat.customProgramCacheKey = () => 'warmSkyFill|' + tint;
     return mat;
   };
   warmSkyFill(matWetTile);
   warmSkyFill(matWetWallTile);
+
+  // The plaster is enclosed too: open sky light turned the walls grey-green by day.
+  const plasterFill = '1.0, 0.97, 0.93'; // gentler, the pigment is already warm
+  warmSkyFill(matInteriorWall, plasterFill);
+
+  // Shared by the flat and raked ceilings. Approximate diffuse bounce from the
+  // plaster walls to offset the dark ground colour on downward-facing surfaces.
+  warmSkyFill(matInteriorCeiling);
+  matInteriorCeiling.emissiveMap = matInteriorCeiling.map;
+  matInteriorCeiling.emissive.setHex(0xfff6ef);
+  matInteriorCeiling.emissiveIntensity = 0.42;
+  lighting?.onMoodChange(mood => {
+    matInteriorCeiling.emissiveIntensity = mood === 'dusk' ? 0.29 : mood === 'midday' ? 0.47 : 0.42;
+  });
 
   const matGarageDoor = new THREE.MeshStandardMaterial({
     color: 0x26292e,
@@ -492,7 +508,7 @@ export function buildHouse(textures, lighting) {
 
   const matWarmLED = new THREE.MeshStandardMaterial({
     color: 0xffc675,
-    emissive: 0xff9430,
+    emissive: 0xffc58f,
     emissiveIntensity: 1.8,
     roughness: 0.2,
   });
@@ -520,10 +536,10 @@ export function buildHouse(textures, lighting) {
     mesh.receiveShadow = true;
     group.add(mesh);
 
-    // Optional Dulux Natural White plasterboard lining on the INSIDE face of exterior walls (exact window/door holes!)
+    // Use the shared interior plaster on the inside face, following window and door openings.
     if (interiorSide === 'front' || interiorSide === 'back') {
       const iGeo = new THREE.ShapeGeometry(shape);
-      const iMat = matInteriorWall.clone();
+      const iMat = warmSkyFill(matInteriorWall.clone(), plasterFill); // clone() drops the shader patch
       iMat.side = THREE.DoubleSide;
       const iMesh = new THREE.Mesh(iGeo, iMat);
       iMesh.position.set(pos[0], pos[1], pos[2]);
@@ -659,7 +675,16 @@ export function buildHouse(textures, lighting) {
     }
 
     // NE Front Raked-Window Wall -> Weathertex Weathergroove Natural 75 (per PD26221-08 North-Eastern Elevation!)
-    addExtrudedWall(s, 0.22, matTaupeWG, [19.78, 0, 0], Math.PI / 2, 'back');
+    const neWall = addExtrudedWall(s, 0.22, matTaupeWG, [19.78, 0, 0], Math.PI / 2, 'back');
+    // Only the front face is timber. The 220mm wall ends sit in the dark side elevations, so clad
+    // them in charcoal with the board grooves carried through from the adjoining walls.
+    neWall.material = [matTaupeWG, matCharcoal];
+    {
+      const { position, normal, uv } = neWall.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        if (Math.abs(normal.getX(i)) > 0.9) uv.setX(i, (19.78 + position.getZ(i)) * 0.22);
+      }
+    }
     addBox(0.05, y1 + 0.06, 0.05, 20.005, y1 / 2, -6.685, matFascia);
     addBox(0.05, y0 + 0.06, 0.05, 20.005, y0 / 2, 0.005, matFascia);
 
@@ -674,7 +699,7 @@ export function buildHouse(textures, lighting) {
   //    - Vertical spotted-gum timber bars (SCREEN) standing right beside W5 on the outer corner, floor to soffit
   //    - Door 1 (1020 x 2100) tucked inside the recessed porch facing NW, sheltered behind the entry corner
   {
-    const wLen = 4.01; // Living NW wall x = 15.76..19.77 at z = -6.68 (exterior face -6.68, interior -6.46)
+    const wLen = 4.02; // Living NW wall x = 15.76..19.78 at z = -6.68 (exterior face -6.68, interior -6.46)
     const h = mainWallTopY(-6.68);
     const s = new THREE.Shape();
     s.moveTo(0, 0);
@@ -712,7 +737,8 @@ export function buildHouse(textures, lighting) {
       bShape.closePath();
       addExtrudedWall(bShape, 0.22, matCharcoal, [pA.x, 0, pA.y], ang, 'front');
       // Clean interior plaster miter fillet at the 151° inner corner (x=15.26..15.37, z=-6.19)
-      addBox(0.12, hEntry, 0.06, 15.31, hEntry / 2, -6.21, matInteriorWall);
+      // Front face sits 2mm proud of the entry lining so the charcoal wall end cannot show through.
+      addBox(0.12, hEntry, 0.066, 15.31, hEntry / 2, -6.207, matInteriorWall);
     }
 
     // Recessed inner entry wall (x = 13.18..15.26, 2083mm wide, exterior z = -6.40, interior z = -6.18) WITH REAL Door 1 cutout!
@@ -864,7 +890,7 @@ export function buildHouse(textures, lighting) {
         group.add(pillar);
 
         const lightOffset = new THREE.Vector3(0, 0, -0.16).applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
-        lighting?.addWarmLight([x + lightOffset.x, y, z + lightOffset.z], 1.8, 5.5, 0xff9a3c);
+        lighting?.addWarmLight([x + lightOffset.x, y, z + lightOffset.z], 1.25, 5.5, 0xffc58f);
       };
 
       // 2x Pillar Lights flanking Entry Door 1 at 1800mm AFFL (y = 1.80, wall face z = -6.40)
@@ -876,7 +902,7 @@ export function buildHouse(textures, lighting) {
       addPillarLight('Garage_Pillar_Light_2', 6.50, 0.56 + 1.80, -13.84, -Math.PI / 2);
     }
 
-    // Office/Bath/PWDR NW wall (x = 6.38..13.21, z = -8.04) — Dulux Natural White plaster on south inside face!
+    // Office/Bath/PWDR NW wall (x = 6.38..13.21, z = -8.04) — shared interior plaster on the south face.
     addBox(6.83, hOffice, 0.22, 6.38 + 6.83 / 2, hOffice / 2, -8.04, [matCharcoal, matCharcoal, matCharcoal, matCharcoal, matInteriorWall, matCharcoal]);
 
     // Ordinary Outside Garden Tap on NW wall right beside Garage NE corner & driveway
@@ -1116,9 +1142,9 @@ export function buildHouse(textures, lighting) {
       ['Bedroom 2 shared bedside', 6.625, -0.46, west],
       ['Bedroom 2 shared desk', 6.625, -2.68, west],
       ['Bedroom 2 opposite wall', 3.643, -0.46, east],
-      // Bed 3 (exact mirror of Bed 2 across shared x=6.68 wall)
+      // Bedroom 3 outlets
       ['Bedroom 3 shared bedside', 6.735, -0.46, east],
-      ['Bedroom 3 shared desk', 6.735, -2.68, east],
+      ['Bedroom 3 door-side bedside', 6.735, -2.68, east],
       ['Bedroom 3 opposite wall', 9.717, -0.46, west],
       ['Hall', 10.08, -4.053, north],
       ['HRV cupboard', 9.823, -3.44, east, 1.50],
@@ -1150,7 +1176,10 @@ export function buildHouse(textures, lighting) {
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x2b2e33, roughness: 0.6 });
       const greyMat = new THREE.MeshStandardMaterial({ color: 0xc9cbcd, roughness: 0.5 });
       const ledMat = new THREE.MeshStandardMaterial({
-        color: 0xfff1d6, emissive: 0xffd9a0, emissiveIntensity: 1.6, roughness: 0.4,
+        color: 0xfff1d6, emissive: 0xffd29c, emissiveIntensity: 0.85, roughness: 0.6,
+      });
+      lighting?.onMoodChange(mood => {
+        ledMat.emissiveIntensity = mood === 'dusk' ? 1.35 : mood === 'golden' ? 0.85 : 0.3;
       });
       const mount = (name, x, y, z, rotY, purpose) => {
         const g = new THREE.Group();
@@ -1222,7 +1251,7 @@ export function buildHouse(textures, lighting) {
       addAP('WiFi_AP_Living', 17.20, livingCeilY, -3.30, (10.0 * Math.PI) / 180);
 
       // 4) 2-way Master switches at both bedsides (bed head on SW wall x=0.22).
-      for (const z of [-3.015, -0.685]) { // under each bedhead wall light (bed centred z -1.85)
+      for (const z of [-3.015, -0.685]) { // above each bedside table (bed centred z -1.85)
         const sw = mount('Master_2Way_Switch', 0.228, 0.95, z, east, '2-way bedside light switch');
         box(sw, 0.076, 0.116, 0.012, 0, 0, 0, greyMat);
         box(sw, 0.03, 0.05, 0.006, 0, 0, 0.008, new THREE.MeshStandardMaterial({ color: 0xe6e5e1 }));
@@ -1236,8 +1265,8 @@ export function buildHouse(textures, lighting) {
       // (Breakfast-bar end GPO is already on PD26221-16 Rev04.)
 
       // 6) 24V under-cabinet LED strips: Kitchen overheads either side of the hood + WIP shelf.
-      for (const dz of [-0.6333, 0.6333]) {   // under the two outer overhead doors (hood in the middle)
-        const s = mount('LED_Strip_Kitchen', 13.55, 1.685, -1.97 + dz, 0, '24V under-cabinet LED');
+      for (const dz of [-0.60, 0.60]) {   // under the two outer overhead doors (hood in the middle)
+        const s = mount('LED_Strip_Kitchen', 13.55, 1.685, -2.02 + dz, 0, '24V under-cabinet LED');
         box(s, 0.012, 0.008, 0.55, 0, 0, 0, ledMat);
       }
       for (const height of shelfHeights) {
@@ -1320,7 +1349,10 @@ export function buildHouse(textures, lighting) {
       uv.needsUpdate = true;
       return mesh;
     };
-    worldFloorUV(addBox(19.56, 0.06, 6.46, 10.0, 0.03, -3.45, matBlackbuttFloor, false, true));
+    // Stop inside the NW walls and at the closed face of Door 1, so no floor shows outside.
+    worldFloorUV(addBox(15.18, 0.06, 6.10, 7.81, 0.03, -3.27, matBlackbuttFloor, false, true));
+    worldFloorUV(addBox(4.38, 0.06, 6.25, 17.59, 0.03, -3.345, matBlackbuttFloor, false, true));
+    addBox(0.99, 0.066, 0.09, 14.41, 0.033, -6.365, matFrame); // Door 1 threshold
     worldFloorUV(addBox(13.00, 0.06, 1.80, 6.70, 0.03, -7.10, matBlackbuttFloor, false, true));
 
     // PD26221-15 specifies wool carpet in Master, WIR, Bed 2, Bed 3 & Office/Bed 4.
@@ -1340,13 +1372,14 @@ export function buildHouse(textures, lighting) {
     {
       const eX0 = 13.15, eX1 = 15.20, eZ0 = -6.22, eZ1 = -5.00;
       const eW = eX1 - eX0, eD = eZ1 - eZ0;
-      addBox(eW, 0.08, eD, (eX0 + eX1) / 2, entryCeilH + 0.04, (eZ0 + eZ1) / 2, matInteriorCeiling, false, true, roofGroup);
+      // Slab edges sit 3mm behind the bulkhead faces so the plaster covers them without z-fighting.
+      addBox(eW - 0.003, 0.08, eD - 0.003, (eX0 + eX1 - 0.003) / 2, entryCeilH + 0.04, (eZ0 + eZ1 - 0.003) / 2, matInteriorCeiling, false, true, roofGroup);
       // Bulkhead fascia panels from 2700mm up to raked ceiling along east (x = 15.18) and south (z = -5.02) edges
       const rakedAt = (z) => (mainRoofY(-6.4) + mainRoofY(-0.2)) / 2 - 0.48 - 0.041 - (z + 3.30) * Math.tan((10.0 * Math.PI) / 180);
       const bhSouthH = Math.max(0.1, rakedAt(eZ1) - entryCeilH);
-      addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup);
+      addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + 0.002 + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup);
       const bhEastH = Math.max(0.1, rakedAt((eZ0 + eZ1) / 2) - entryCeilH);
-      addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup);
+      addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + 0.002 + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup);
     }
 
     // Flat ceiling over bedroom / wet-area / office wing (in roofGroup for No Roof dollhouse mode!)
@@ -1361,9 +1394,9 @@ export function buildHouse(textures, lighting) {
     rakedCeil.rotation.x = (10.0 * Math.PI) / 180;
     roofGroup.add(rakedCeil);
 
-    const matJapandiCab = new THREE.MeshStandardMaterial({ color: 0xd6cec0, roughness: 0.58, metalness: 0.02 });
-    const matIntDoor = new THREE.MeshStandardMaterial({ color: 0xbeb09e, roughness: 0.52, metalness: 0.02 });
-    const matDoorJamb = new THREE.MeshStandardMaterial({ color: 0xbeb09e, roughness: 0.52, metalness: 0.02 });
+    const matJapandiCab = warmSkyFill(new THREE.MeshStandardMaterial({ color: 0xd6cec0, roughness: 0.58, metalness: 0.02 }));
+    const matIntDoor = warmSkyFill(new THREE.MeshStandardMaterial({ color: 0xbeb09e, roughness: 0.52, metalness: 0.02 }));
+    const matDoorJamb = warmSkyFill(new THREE.MeshStandardMaterial({ color: 0xbeb09e, roughness: 0.52, metalness: 0.02 }));
     const matHandle = new THREE.MeshStandardMaterial({ color: 0x1e2024, roughness: 0.35, metalness: 0.65 });
 
     const addIntDoorLeaf = (hx, hy, hz, w, h, wallAng, swingAng, view = null) => {
@@ -1465,33 +1498,24 @@ export function buildHouse(textures, lighting) {
     addIntWall(6.68, -4.00, 6.68, -0.22); // Bed 2 (3000)  | Bed 3 (3000)
     addIntWall(9.77, -4.00, 9.77, -0.22); // Bed 3 (3000)  | Utility/WIP (3260)
 
-    // Utility/WIP | Kitchen full-height RAKED dividing wall + Door 12 (820W) + Hall/Entry raked bulkhead + Door 2 (1020W CSD)
+    // Both pantry openings share a finished edge at the SE wall and a clear 870 mm path.
+    const pantrySouth = -0.22, pantryClear = 0.87;
+    const pantryNorth = pantrySouth - pantryClear;
+
     {
       // Continue the same rake as the exterior wall tops across the room
       // and through the Hall/Entry join, with no independent vertical offset.
       const partitionTop = mainWallTopY;
       const rWall = new THREE.Shape();
-      rWall.moveTo(0.22, 0);
+      rWall.moveTo(-pantryNorth, 0);
       rWall.lineTo(4.05, 0);
       rWall.lineTo(4.05, partitionTop(-4.05));
-      rWall.lineTo(0.22, partitionTop(-0.22));
+      // Flush plaster return in place of Door 12. No projecting jambs in the passage.
+      rWall.lineTo(-pantrySouth, partitionTop(pantrySouth));
+      rWall.lineTo(-pantrySouth, 2.08);
+      rWall.lineTo(-pantryNorth, 2.08);
       rWall.closePath();
-      const d12Hole = new THREE.Path();
-      // Pantry opening (ex-Door 12) shifted toward the SE wall and narrowed to 720 so the
-      // 1900mm cooktop counter (to z -1.02) fits beside it.
-      d12Hole.moveTo(0.26, 0);
-      d12Hole.lineTo(0.26 + 0.72, 0);
-      d12Hole.lineTo(0.26 + 0.72, 2.08);
-      d12Hole.lineTo(0.26, 2.08);
-      d12Hole.closePath();
-      rWall.holes.push(d12Hole);
       addExtrudedWall(rWall, 0.11, matInteriorWall, [13.10, 0, 0], Math.PI / 2);
-      // Door 12 jamb + leaf swinging west into Utility/WIP
-      addBox(0.125, 2.08, 0.036, 13.15, 1.04, -0.278, matDoorJamb);
-      addBox(0.125, 2.08, 0.036, 13.15, 1.04, -0.962, matDoorJamb);
-      addBox(0.125, 0.036, 0.72, 13.15, 2.06, -0.62, matDoorJamb);
-      // Door 12 leaf removed (owner): the opening stays as a doorless walk-in from the kitchen
-      // into the pantry, now that the laundry is walled off and reached from the hall (Door 11).
 
       // Door 2 (1020W Cavity Sliding Door CSD next to Fridge — kept cleanly open/retracted into cavity at all times!)
       addBox(0.125, 2.08, 0.036, 13.15, 1.04, -4.07, matDoorJamb);
@@ -1531,26 +1555,20 @@ export function buildHouse(textures, lighting) {
     //  1) Hallway STORE enclosure walls (west wall x=11.48 & back wall z=-3.25 separating Store from Utility/WIP!)
     addIntWall(11.48, -4.00, 11.48, -3.25, ceilH); // Store west side wall
     addIntWall(11.48, -3.25, 13.10, -3.25, ceilH); // Store back wall behind Door 14
-    //  2) 90mm dividing wall behind WIP BENCH (x = 11.48, running south from Store back wall z=-3.25 to z=-0.98,
-    //     matching the exact length of the WIP | Kitchen wall at x=13.15 and fully backing the 2000mm WIP cabinet!)
-    addIntWall(11.48, -3.25, 11.48, -0.98, ceilH);
-    //  3) Laundry | pantry: surface-mounted SLIDING DOOR on the laundry side aligned straight across
-    //     from Door 12 (opening z -0.98..-0.22, plasterboard header above 2.10m; leaf slides north to park
-    //     flat against the nib's laundry face). W3 stays fully on the laundry side.
+    // Laundry slider parks fully behind the nib on the laundry side.
     {
-      const xw = 11.48, za = -0.98, zb = -0.22, headY = 2.10;
+      const xw = 11.48, za = pantryNorth, zb = pantrySouth, headY = 2.10;
+      addIntWall(xw, -3.25, xw, za, ceilH);
       addBox(0.11, ceilH - headY, zb - za, xw, headY + (ceilH - headY) / 2, (za + zb) / 2, matInteriorWall); // header
       const matSlider = new THREE.MeshStandardMaterial({ color: 0xd6cec0, roughness: 0.58 }); // bone, matches joinery
       const xLeaf = xw - 0.055 - 0.03;            // just proud of the nib's laundry face
       const leafW = (zb - za) + 0.05, leafH = 2.12;
-      const openBy = 0.95;                          // shown mostly open (slid north)
-      const leafZc = (za + zb) / 2 - (zb - za) * openBy;
+      const leafZc = za - leafW / 2;
       addBox(0.035, leafH, leafW, xLeaf, 0.06 + leafH / 2, leafZc, matSlider);
-      for (const dz of [-leafW / 2 + 0.06]) {     // slim matte-black flush pull on the leading edge side
-        addBox(0.012, 0.30, 0.02, xLeaf - 0.024, 1.05, leafZc + leafW / 2 - 0.06, matFrame);
-      }
-      // Matte-black top track spanning opening + park zone
-      addBox(0.03, 0.04, (zb - za) * 2 + 0.10, xLeaf, 0.06 + leafH + 0.03, (za + zb) / 2 - (zb - za) / 2, matFrame);
+      addBox(0.012, 0.30, 0.02, xLeaf - 0.024, 1.05, za - 0.06, matFrame);
+      // Track spans the parked panel and opening, stopping at the exterior wall.
+      const trackLength = leafW + pantryClear;
+      addBox(0.03, 0.04, trackLength, xLeaf, 0.06 + leafH + 0.03, zb - trackLength / 2, matFrame);
     }
 
     // West end of Hallway (x = 3.59, z = -5.00..-4.00): ONE STRAIGHT LINE with Master|Bed 2 & WIR|Stair A!
@@ -1587,7 +1605,7 @@ export function buildHouse(textures, lighting) {
     // (folded/shoes/hampers) stopping short of Door 7 (z -4.94..-4.07), ~750mm aisle.
     {
       const fl = 0.06;
-      const matWIRCab = new THREE.MeshStandardMaterial({ color: 0xd6cec0, roughness: 0.58 });
+      const matWIRCab = warmSkyFill(new THREE.MeshStandardMaterial({ color: 0xd6cec0, roughness: 0.58 }));
       const matRail = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.7 });
       const garmentCols = [0xe9e4da, 0xcfc6b6, 0x9aa39a, 0x5f6b73, 0x2f3338, 0xb79f86, 0x7d6a58, 0xf4f1ea, 0x47505a];
       const garmentMats = garmentCols.map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
@@ -1683,7 +1701,7 @@ export function buildHouse(textures, lighting) {
       group.add(robeGroup);
     }
 
-    addEntryJoinery(group, matWarmOak, entryCeilH);
+    addEntryJoinery(group, matWarmOak, entryCeilH, warmSkyFill);
 
     // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above bench
     {
@@ -1727,79 +1745,75 @@ export function buildHouse(textures, lighting) {
       group.add(mirrorGroup);
     }
 
-    // About Space Alessia Pendant (Ø100mm x 405mm H rippled champagne glass, Ø100mm x 25mm canopy, matte-black cord & brass cap)
-    // Hung from the 2700mm entry ceiling near the west entry wall right beside the rectangular mirror
+    // About Space Forte Wall Light with Yosh Camilla Glass (Ø120mm x 120mm ribbed champagne glass, Ø60mm matte-black base & brass collar)
+    // Mounted on the west entry wall right beside the rectangular mirror above the drop-zone bench
     {
-      const alessia = new THREE.Group();
-      alessia.name = 'Entry_Alessia_Pendant';
-      const ax = 13.48, az = -5.94;
-      const shadeTopY = 1.85;
-      const shadeH = 0.405;
-      const shadeCenterY = shadeTopY - shadeH / 2;
+      const forteEntry = new THREE.Group();
+      forteEntry.name = 'Entry_Forte_Camilla_Wall_Light';
+      const fx = 13.205, fy = 1.62, fz = -5.94;
+      forteEntry.position.set(fx, fy, fz);
+      forteEntry.rotation.y = -Math.PI / 2; // local -Z projects straight out (+X) into the entry foyer
 
-      const matAlessiaBlack = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.50 });
-      const matAlessiaBrass = new THREE.MeshStandardMaterial({ color: 0xc3a371, roughness: 0.41, metalness: 0.82 });
-      const matAlessiaGlass = new THREE.MeshPhysicalMaterial({
-        color: 0xe8cfa8,
-        emissive: 0xffd5a1,
-        emissiveIntensity: 0.26,
+      const matForteBase = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.50 });
+      const matForteBrass = new THREE.MeshStandardMaterial({ color: 0xc3a371, roughness: 0.41, metalness: 0.82 });
+      const matForteGlass = new THREE.MeshStandardMaterial({
+        color: 0xe6cca4,
+        emissive: 0xffd29a,
+        emissiveIntensity: 0.36,
         roughness: 0.16,
-        metalness: 0.04,
-        transmission: 0.55,
+        metalness: 0.05,
         transparent: true,
-        opacity: 0.78,
-        ior: 1.5,
-        thickness: 0.02,
+        opacity: 0.52,
+        depthWrite: false,
         side: THREE.DoubleSide,
+        envMapIntensity: 1.4,
       });
-      const matAlessiaBulb = new THREE.MeshStandardMaterial({
+      const matForteBulb = new THREE.MeshStandardMaterial({
         color: 0xfff5e0,
         emissive: 0xffdeb1,
         emissiveIntensity: 2.2,
         roughness: 0.2,
       });
       lighting?.onMoodChange?.((mood) => {
-        matAlessiaGlass.emissiveIntensity = mood === 'dusk' ? 0.58 : mood === 'golden' ? 0.26 : 0.05;
-        matAlessiaBulb.emissiveIntensity = mood === 'dusk' ? 3.0 : mood === 'golden' ? 2.2 : 0.35;
+        matForteGlass.emissiveIntensity = mood === 'dusk' ? 0.72 : mood === 'golden' ? 0.36 : 0.08;
+        matForteBulb.emissiveIntensity = mood === 'dusk' ? 3.0 : mood === 'golden' ? 2.2 : 0.35;
       });
 
-      // Ø100mm x 25mm ceiling canopy flush on 2700mm entry ceiling
-      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.025, 24), matAlessiaBlack);
-      canopy.position.set(ax, entryCeilH - 0.0125, az);
-      alessia.add(canopy);
+      // Forte circular matte-black wall base (Ø60mm x 22mm) + screw-on brushed-brass collar
+      const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.030, 0.022, 24), matForteBase);
+      bp.rotation.x = Math.PI / 2;
+      bp.position.z = -0.011;
+      bp.castShadow = true;
+      forteEntry.add(bp);
 
-      // Slim suspension cord from canopy to pendant top cap
-      const cordLen = Math.max(0.08, (entryCeilH - 0.025) - (shadeTopY + 0.045));
-      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, cordLen, 10), matAlessiaBlack);
-      cord.position.set(ax, shadeTopY + 0.045 + cordLen / 2, az);
-      alessia.add(cord);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.024, 0.020, 20), matForteBrass);
+      collar.rotation.x = Math.PI / 2;
+      collar.position.z = -0.030;
+      collar.castShadow = true;
+      forteEntry.add(collar);
 
-      // Brushed-brass top cap & E27 lamp holder
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.055, 20), matAlessiaBrass);
-      cap.position.set(ax, shadeTopY + 0.022, az);
-      cap.castShadow = true;
-      alessia.add(cap);
+      // Warm glowing bulb inside the screw-on Yosh Camilla ribbed glass dome
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 16, 12), matForteBulb);
+      bulb.position.z = -0.078;
+      forteEntry.add(bulb);
 
-      // Ø100mm x 405mm H rippled/fluted champagne glass cylinder shade
-      const glassBody = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, shadeH, 28, 1, true), matAlessiaGlass);
-      glassBody.position.set(ax, shadeCenterY, az);
-      alessia.add(glassBody);
+      // Yosh Camilla Ø120mm x 120mm ribbed champagne glass dome
+      const dome = new THREE.Mesh(new THREE.SphereGeometry(0.060, 28, 18), matForteGlass);
+      dome.scale.set(1.0, 1.0, 1.05);
+      dome.position.z = -0.095;
+      forteEntry.add(dome);
 
-      // Subtle Art-Deco vertical glass ripples (12 slim translucent flutes around Ø100mm shade)
-      for (let i = 0; i < 12; i++) {
-        const ang = (i / 12) * Math.PI * 2;
-        const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, shadeH - 0.01, 8), matAlessiaGlass);
-        rib.position.set(ax + Math.cos(ang) * 0.049, shadeCenterY, az + Math.sin(ang) * 0.049);
-        alessia.add(rib);
+      for (let r = 0; r < 16; r++) {
+        const ang = (r / 16) * Math.PI * 2;
+        const rib = new THREE.Mesh(new THREE.TorusGeometry(0.060, 0.0032, 6, 20, Math.PI), matForteGlass);
+        rib.rotation.y = Math.PI / 2;
+        rib.rotation.x = ang;
+        rib.position.z = -0.095;
+        forteEntry.add(rib);
       }
 
-      // Warm glowing E27 tubular filament bulb inside the glass shade
-      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 16), matAlessiaBulb);
-      bulb.position.set(ax, shadeTopY - 0.12, az);
-      alessia.add(bulb);
-
-      group.add(alessia);
-      lighting?.addWarmLight([ax, shadeCenterY, az], 1.35, 2.6, 0xffcf98);
+      group.add(forteEntry);
+      lighting?.addWarmLight([fx + 0.18, fy, fz], 1.35, 2.8, 0xffcf98);
     }
 
     // Door 6 (870W internal Garage entry door @ x=4.24, z=-8.04) + Stair A (x=3.59..4.88) starting closer to Hallway
@@ -1814,39 +1828,10 @@ export function buildHouse(textures, lighting) {
     // Flat +0.56m oak top landing between Stair A top step (z=-6.15) and Door 6 (z=-7.95)
     worldFloorUV(addBox(1.18, 0.56, 1.80, 4.24, 0.28, -7.05, matBlackbuttFloor));
 
-    // Recessed downward-louvered 2700K LED step lights along Stair A east wall (x = 4.827) + ceiling PIR sensor
-    {
-      const stepLightGroup = new THREE.Group();
-      stepLightGroup.name = 'Stair_A_Auto_Step_Lights';
-      const matStepLED = new THREE.MeshStandardMaterial({
-        color: 0xffdca8, emissive: 0xffaa48, emissiveIntensity: 2.2, roughness: 0.25,
-      });
-      const stepPositions = [
-        [-5.45, 0.187 + 0.24], // Bottom tread / hallway entry
-        [-6.01, 0.56 + 0.24],  // Top tread
-        [-7.25, 0.56 + 0.24],  // Top landing near Garage Door 6
-      ];
-      for (const [sz, sy] of stepPositions) {
-        // Slim matte-black recessed faceplate (95mm W x 65mm H) flush on east wall (x = 4.827)
-        addBox(0.010, 0.065, 0.095, 4.825, sy, sz, matFrame, false, true, stepLightGroup);
-        // Shielded downward warm 2700K LED aperture recessed in lower half (emissive glow, no extra PointLights)
-        addBox(0.008, 0.022, 0.068, 4.820, sy - 0.012, sz, matStepLED, false, false, stepLightGroup);
-      }
-      // Compact recessed white ceiling PIR + Lux sensor puck above Stair A
-      const pir = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.028, 0.032, 0.012, 16),
-        new THREE.MeshStandardMaterial({ color: 0xeeece7, roughness: 0.5 })
-      );
-      pir.name = 'Stair_A_PIR_Sensor';
-      pir.position.set(4.24, ceilH - 0.006, -6.20);
-      stepLightGroup.add(pir);
-      group.add(stepLightGroup);
-    }
-
     // Wall-mounted 65" TV + low oak console under the high window W9 (z = -6.44, x = 17.55) facing into Living room!
     const matTVScreen = new THREE.MeshStandardMaterial({ color: 0x111317, roughness: 0.15, metalness: 0.45 });
     addBox(1.48, 0.85, 0.05, 17.55, 1.32, -6.43, matTVScreen); // 65" wall-mounted TV right under W9 (sill 2.25m)
-    addBox(1.85, 0.42, 0.42, 17.55, 0.21, -6.24, matWarmOak);  // Low oak TV console
+    palkaWash(group,lighting);
 
     // About Space Palka V2 LED Wall Lights: White aluminium (len x 15H x 80D) + 3000K warm LED glow
     {
@@ -1882,7 +1867,7 @@ export function buildHouse(textures, lighting) {
     // Japandi pale white-oak / ash dining table: matte, continuous straight grain (no plank
     // joints), soft rounded edges, no apron, four chunky legs set well in from the corners.
     // Cooler and paler than the honey floor so it still reads as furniture.
-    const matDiningTimber = (() => {
+    const matDiningTimber = warmSkyFill((() => {
       const c = document.createElement('canvas');
       c.width = 128;
       c.height = 512;
@@ -1907,10 +1892,11 @@ export function buildHouse(textures, lighting) {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
       return new THREE.MeshStandardMaterial({ map: t, roughness: 0.72, metalness: 0.0 });
-    })();
+    })());
     const diningOak = matDiningTimber.clone();
     diningOak.color.setHex(0xc19a70);
     diningOak.roughness = 0.56;
+    mediaWall(group, diningOak);
     furnishDining(group, diningOak);
     group.userData.updateDiningClock = addDiningClock(group, diningOak);
     styleKitchen(group);
@@ -1988,18 +1974,17 @@ export function buildHouse(textures, lighting) {
     // Fridge (FR): 1.00m wide (Z) x 0.65m deep (X) x 1.88m high, tucked neatly inside alcove facing East!
     addBox(0.65, 1.88, 1.00, 13.525, 0.94, -3.44, matApplianceDark);
     addBox(0.02, 1.82, 0.02, 13.86, 0.94, -3.44, matStainless); // French door center seam
-    // West kitchen bench + 600mm 4-burner induction Hotplate (H/P), strictly between Fridge & Door 12 (z = -2.92..-1.46)!
-    addBox(0.60, 0.90, 1.90, 13.50, 0.45, -1.97, matManorOak);   // 1900mm cooktop counter (owner)
+    // Three 600 mm modules leave 20 mm between the stone edge and pantry passage.
+    addBox(0.60, 0.90, 1.80, 13.50, 0.45, -2.02, matManorOak);
     // Brushed brass hardware for all kitchen cabinets (owner)
     const matBrass = new THREE.MeshStandardMaterial({ color: 0xc19a5b, roughness: 0.38, metalness: 0.9 });
-    // Cooktop counter fronts (face x = 13.80), from the fridge end: 630 three-drawer |
-    // 630 built-in oven under the cooktop | 630 two deep pot drawers.
+    // Drawer banks flank the centred oven.
     {
       const fx = 13.80 + 0.009, fy0 = 0.16, fy1 = 0.88;
       const mods = [
-        { z0: -2.92, z1: -2.29, type: 'drawers3' },
-        { z0: -2.29, z1: -1.66, type: 'oven' },
-        { z0: -1.66, z1: -1.03, type: 'drawers2' },
+        { z0: -2.92, z1: -2.32, type: 'drawers3' },
+        { z0: -2.32, z1: -1.72, type: 'oven' },
+        { z0: -1.72, z1: -1.12, type: 'drawers2' },
       ];
       const matOvenGlass = new THREE.MeshStandardMaterial({ color: 0x18191c, roughness: 0.12, metalness: 0.4 });
       for (const m of mods) {
@@ -2022,7 +2007,7 @@ export function buildHouse(textures, lighting) {
           addBox(0.018, fy1 - 0.10 - 0.595 - fy0, w, fx, fy0 + (fy1 - 0.10 - 0.595 - fy0) / 2, zm, matManorOak); // lower filler
         }
       }
-      addBox(0.02, fy0 - 0.06, 1.88, fx - 0.03, 0.06 + (fy0 - 0.06) / 2, -1.97, matFrame); // recessed kick
+      addBox(0.02, fy0 - 0.06, 1.78, fx - 0.03, 0.06 + (fy0 - 0.06) / 2, -2.02, matFrame); // recessed kick
     }
     // Caesarstone Dreamy Carrara benchtops (owner: ALL benchtops), 40mm — kitchen, peninsula,
     // pantry, laundry and vanity tops; patched so the sky fill doesn't turn the white top blue.
@@ -2076,15 +2061,21 @@ export function buildHouse(textures, lighting) {
       return warmSkyFill(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.0, envMapIntensity: 0.52 }));
     };
     const matMarble = makeMarble();
-    addBox(0.62, 0.04, 1.92, 13.50, 0.92, -1.97, matMarble);
-    addBox(0.48, 0.018, 0.62, 13.52, 0.955, -1.97, matApplianceDark); // 600mm Induction Hotplate (H/P), centred on the counter
+    addBox(0.62, 0.04, 1.82, 13.50, 0.92, -2.02, matMarble);
+    addBox(0.48, 0.018, 0.62, 13.52, 0.955, -2.02, matApplianceDark); // 600mm Induction Hotplate (H/P), centred on the counter
     // PD26221-16 Rev04 marks R/H over H/P on the overhead cupboard run.
     // Model an integrated stainless hood; the appliance dimensions are indicative.
-    const hoodZ = -1.97;
-    addBox(0.38, 0.56, 1.90, 13.40, 1.97, hoodZ, matAgave);
+    const hoodZ = -2.02;
+    // Light on the kitchen plaster, between the benchtop and overheads.
+    const stripWash = concealedStripWash(lighting);
+    const splash = new THREE.Mesh(new THREE.PlaneGeometry(1.80, 0.75), stripWash);
+    splash.rotation.y = Math.PI / 2;
+    splash.position.set(13.212, 0.94 + 0.75 / 2, hoodZ);
+    group.add(splash);
+    addBox(0.38, 0.56, 1.80, 13.40, 1.97, hoodZ, matAgave);
     // Three flush handleless doors (owner); the integrated hood sits under the middle one.
-    for (const offset of [-0.6333, 0, 0.6333]) {
-      addBox(0.018, 0.56, 0.6273, 13.599, 1.97, hoodZ + offset, matAgave);
+    for (const offset of [-0.60, 0, 0.60]) {
+      addBox(0.018, 0.56, 0.594, 13.599, 1.97, hoodZ + offset, matAgave);
     }
     const hood = addBox(0.47, 0.025, 0.70, 13.445, 1.6775, hoodZ, matStainless);
     hood.name = 'Kitchen_Range_Hood';
@@ -2256,7 +2247,7 @@ export function buildHouse(textures, lighting) {
         addBox(0.018, ch - 0.008, cw, xf, botY + ch / 2, cz, pantryCab);
       }
 
-      furnishPantry(group, diningOak);
+      furnishPantry(group, diningOak, stripWash);
 
     }
 
@@ -2292,8 +2283,8 @@ export function buildHouse(textures, lighting) {
       tileUV(addBox(1.48, 0.024, 1.00, 0.98, 0.072, -7.40, matWetTile, false, true)); // Ensuite
       // (Wet-area downlights come from the PD26221-16 lighting layout.)
 
-      // Wall tiling scheme: Main Bath & Ensuite tiled floor-to-ceiling; powder room has a continuous limestone dado.
-      const t = 0.008, y0 = 0.072, FULL = ceilH, TOILET_H = 1.20;
+      // Wall tiling scheme: Main Bath & Ensuite tiled floor-to-ceiling; PWDR / WC floor tiled only (plaster walls).
+      const t = 0.008, y0 = 0.072, FULL = ceilH;
       const wallTileX = (xFace, z0, z1, top = FULL, bot = y0) =>   // wall plane at constant x
         tileUV(addBox(t, top - bot, z1 - z0, xFace, (bot + top) / 2, (z0 + z1) / 2, matWetWallTile, false, true));
       const wallTileZ = (zFace, x0, x1, top = FULL, bot = y0) =>   // wall plane at constant z
@@ -2314,15 +2305,6 @@ export function buildHouse(textures, lighting) {
       wallTileX(7.501, -7.93, -5.055);             // East wall beside tub — full
       wallTileZ(-5.059, 4.935, 5.80);              // Hall wall either side of Door 5 — full
       wallTileZ(-5.059, 6.73, 7.505);
-
-      // Return the half-height tile into the basin recess and stop at Door 4.
-      wallTileZ(-7.926, 7.615, 8.675, TOILET_H);
-      wallTileX(7.619, -7.922, -5.055, TOILET_H);
-      wallTileX(8.671, -7.922, -5.78, TOILET_H);
-      wallTileZ(-5.776, 8.667, 9.355, TOILET_H);
-      wallTileX(9.351, -5.772, -5.063, TOILET_H);
-      wallTileZ(-5.059, 8.58, 9.355, TOILET_H);
-      wallTileZ(-5.059, 7.623, 7.71, TOILET_H);
     }
 
     // Helper: ABI Elysian Minimal Wall Basin Mixer & Spout Set in Brushed Nickel
@@ -2539,7 +2521,7 @@ export function buildHouse(textures, lighting) {
     addShowerCombo(4.94, 1, -7.40);
     // 1x About Space Habo narrow-beam recessed ceiling light inside Main Bath shower booth near back wall (20cm from z=-7.90)
     addHaboDownlights([[5.54, -7.70]]);
-    // Vanity along west wall (x = 4.943): ADP Glacier 1200 wall-hung vanity (1200W x 465D x 566H) + Orb 900mm frameless round mirror
+    // Vanity along west wall (x = 4.943): ADP Glacier 1200 wall-hung vanity (1200W x 465D x 566H) + Pill 450x900mm frameless mirror
     {
       const wallX = 4.943, d = 0.465, w = 1.20, bz = -5.85;
       const x0 = wallX, x1 = wallX + d, xm = (x0 + x1) / 2;
@@ -2559,81 +2541,79 @@ export function buildHouse(textures, lighting) {
       addBox(0.28, 0.004, 0.46, bx, topY + 0.062, bz, matBowl);
       addBox(0.04, 0.004, 0.04, bx - 0.02, topY + 0.065, bz, matNickel);           // waste
       addElysianMinimalWallSet(wallX, 1, bz, 1.07);                               // ABI Elysian Minimal Mixer & Spout Set (Brushed Nickel)
-      // ADP Orb 900mm frameless round mirror, centred over the 1200mm vanity
+      // Pill 450x900mm frameless vertical capsule mirror, centred over the 1200mm vanity
       const mirrorY = 1.62;
+      const pillR = 0.225, pillHalfH = 0.45 - pillR; // 450mm W x 900mm H
+      const pillShape = new THREE.Shape();
+      pillShape.absarc(0, pillHalfH, pillR, 0, Math.PI, false);
+      pillShape.absarc(0, -pillHalfH, pillR, Math.PI, Math.PI * 2, false);
+      pillShape.closePath();
       const mirror = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.45, 0.45, 0.012, 64),
+        new THREE.ExtrudeGeometry(pillShape, {
+          depth: 0.012,
+          bevelEnabled: true,
+          bevelThickness: 0.002,
+          bevelSize: 0.002,
+          bevelSegments: 2,
+          curveSegments: 32,
+        }),
         warmSkyFill(new THREE.MeshStandardMaterial({ color: 0xdfe6ea, roughness: 0.04, metalness: 0.92 }))
       );
-      mirror.rotation.z = Math.PI / 2;
-      mirror.position.set(wallX + 0.014, mirrorY, bz);
-      mirror.name = 'Main_Bath_Orb_900_Mirror';
+      mirror.rotation.y = Math.PI / 2;
+      mirror.position.set(wallX + 0.008, mirrorY, bz);
+      mirror.name = 'Main_Bath_Pill_450x900_Mirror';
       group.add(mirror);
 
-      // 1x About Space Alessia Pendant (Ø100mm x 405mm H rippled champagne glass, Ø100mm x 25mm canopy)
-      // Hung from the 2550mm Main Bathroom ceiling beside the 900mm Orb mirror over the south end of the vanity
-      const matBathAlessiaBulb = new THREE.MeshStandardMaterial({
-        color: 0xfff5e0, emissive: 0xffc470, emissiveIntensity: 2.2, roughness: 0.2,
+      // About Space Forte with Yosh Camilla glass, black / champagne / G9.
+      // Centre the fitting between the mirror edge and the south end of the vanity.
+      const forte = new THREE.Group();
+      forte.name = 'Main_Bath_Forte_Camilla_G9';
+      forte.position.set(wallX, mirrorY, bz + (pillR + w / 2) / 2);
+      forte.rotation.z = -Math.PI / 2;
+      group.add(forte);
+      const black = new THREE.MeshStandardMaterial({ color: 0x202020, roughness: 0.44, metalness: 0.45 });
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.019, 48), black);
+      plate.position.y = 0.0095;
+      forte.add(plate);
+
+      // Flute the side of the glass drum along its axis, easing into rounded rims.
+      const glass = new THREE.MeshStandardMaterial({
+        color: 0xe3bd8c, roughness: 0.2, emissive: 0xffc179, emissiveIntensity: 0.48,
+        transparent: true, opacity: 0.69, depthWrite: false,
       });
-      const matBathAlessiaGlass = new THREE.MeshStandardMaterial({
-        color: 0xe8cfa8, emissive: 0xffb35c, emissiveIntensity: 0.45,
-        roughness: 0.16, metalness: 0.06,
-        transparent: true, opacity: 0.62, depthWrite: false, envMapIntensity: 1.4,
-        side: THREE.DoubleSide,
-      });
-      {
-        const alessiaBath = new THREE.Group();
-        alessiaBath.name = 'Main_Bath_Alessia_Pendant';
-        const ax = 5.18, az = -5.26;
-        const shadeTopY = 1.825;
-        const shadeH = 0.405;
-        const shadeCenterY = shadeTopY - shadeH / 2;
-
-        const matABBlack = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.42, metalness: 0.50 });
-        const matABBrass = new THREE.MeshStandardMaterial({ color: 0xc8a45a, roughness: 0.28, metalness: 0.82 });
-
-        // Ø100mm x 25mm ceiling canopy flush on 2550mm Main Bathroom ceiling
-        const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, 0.025, 24), matABBlack);
-        canopy.position.set(ax, ceilH - 0.0125, az);
-        alessiaBath.add(canopy);
-
-        // Slim suspension cord
-        const cordLen = Math.max(0.08, (ceilH - 0.025) - (shadeTopY + 0.045));
-        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0035, cordLen, 10), matABBlack);
-        cord.position.set(ax, shadeTopY + 0.045 + cordLen / 2, az);
-        alessiaBath.add(cord);
-
-        // Brushed-brass top cap & lamp holder
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.055, 20), matABBrass);
-        cap.position.set(ax, shadeTopY + 0.022, az);
-        cap.castShadow = true;
-        alessiaBath.add(cap);
-
-        // Ø100mm x 405mm H rippled/fluted champagne glass cylinder shade
-        const glassBody = new THREE.Mesh(new THREE.CylinderGeometry(0.050, 0.050, shadeH, 28, 1, true), matBathAlessiaGlass);
-        glassBody.position.set(ax, shadeCenterY, az);
-        alessiaBath.add(glassBody);
-        for (let i = 0; i < 12; i++) {
-          const ang = (i / 12) * Math.PI * 2;
-          const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, shadeH - 0.01, 8), matBathAlessiaGlass);
-          rib.position.set(ax + Math.cos(ang) * 0.049, shadeCenterY, az + Math.sin(ang) * 0.049);
-          alessiaBath.add(rib);
-        }
-
-        // Warm glowing E27 tubular filament bulb inside
-        const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.14, 16), matBathAlessiaBulb);
-        bulb.position.set(ax, shadeTopY - 0.12, az);
-        alessiaBath.add(bulb);
-
-        group.add(alessiaBath);
+      const drum = new THREE.LatheGeometry([
+        [0.026,0.018], [0.054,0.021], [0.058,0.024], [0.06,0.030],
+        [0.06,0.085], [0.059,0.089], [0.056,0.092], [0.053,0.092],
+      ].map(p => new THREE.Vector2(...p)), 288);
+      const pos = drum.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), z = pos.getZ(i);
+        const scale = 1 - 0.012 * (1 - Math.cos(72 * Math.atan2(x, z)));
+        pos.setXYZ(i, x * scale, pos.getY(i), z * scale);
       }
+      drum.computeVertexNormals();
+      forte.add(new THREE.Mesh(drum, glass));
+      // Concentric ridges on the opal front diffuser.
+      const opal = new THREE.MeshStandardMaterial({
+        color: 0xfff3de, emissive: 0xffd399, emissiveIntensity: 1.15, roughness: 0.48,
+      });
+      const face = Array.from({length: 81}, (_, i) =>
+        new THREE.Vector2(0.055 * (1 - i / 80), 0.092 + 0.00085 * Math.cos(i * Math.PI / 4)));
+      forte.add(new THREE.Mesh(new THREE.LatheGeometry(face, 80), opal));
+      const bulb = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.045, 24), opal);
+      bulb.position.y = 0.045;
+      forte.add(bulb);
+      const glow = new THREE.PointLight(0xffd29c, 0.025, 0.52, 2);
+      glow.position.y = 0.105;
+      forte.add(glow);
       const mbLight = new THREE.PointLight(0xffc88a, 1.4, 5.0, 1.8);
       mbLight.position.set(6.22, 2.25, -6.50);
       group.add(mbLight);
       lighting?.onMoodChange?.((mood) => {
         const mult = mood === 'dusk' ? 1.8 : mood === 'golden' ? 1.0 : 0.2;
-        matBathAlessiaGlass.emissiveIntensity = mood === 'dusk' ? 0.85 : mood === 'golden' ? 0.45 : 0.10;
-        matBathAlessiaBulb.emissiveIntensity = mood === 'dusk' ? 3.0 : mood === 'golden' ? 2.2 : 0.35;
+        glass.emissiveIntensity = 0.48 * mult;
+        opal.emissiveIntensity = 1.15 * mult;
+        glow.intensity = 0.025 * mult;
         mbLight.intensity = 1.4 * mult;
       });
     }
@@ -2744,12 +2724,10 @@ export function buildHouse(textures, lighting) {
       group.add(hookTip);
     }
     // Japandi oatmeal-linen L-shaped modular sofa facing the TV under W9 (-Z).
-    // Main run 3.20m along z=-4.35 (back to the dining table), return 0.95m deep
-    // along the NE side (x=18.50..19.45) reaching to z=-5.65, clear of the console
-    // (x<=18.48) and ~0.3m off the NE wall. West end stays open to the entry walkway.
+    // Keep the window end fixed. The 2.55 m run leaves 1.07 m lateral
+    // clearance to the peninsula and a diagonal gap of 1.32 m at the turn.
     {
-      const matSofa = new THREE.MeshStandardMaterial({ color: 0xd0c6b5, roughness: 0.95 });
-      const matSofaCushion = new THREE.MeshStandardMaterial({ color: 0xd9d0c0, roughness: 0.97 });
+      const {oatmeal:matSofa, seat:matSofaCushion} = sofaFinishes(group, warmSkyFill);
       const soft = (w, h, d, x, y, z, mat, r = 0.04) => {
         const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat);
         m.position.set(x, y, z);
@@ -2759,25 +2737,26 @@ export function buildHouse(textures, lighting) {
         return m;
       };
       const floorY = 0.06, baseH = 0.30;
-      const mainX0 = 16.25, mainX1 = 19.45, mainZ0 = -4.825, mainZ1 = -3.875;
-      const retX0 = 18.50, retZ0 = -5.65;
-      // Plinth bases (main run + return)
-      soft(mainX1 - mainX0, baseH, mainZ1 - mainZ0, (mainX0 + mainX1) / 2, floorY + baseH / 2, (mainZ0 + mainZ1) / 2, matSofa, 0.03);
-      soft(mainX1 - retX0, baseH, mainZ0 - retZ0, (retX0 + mainX1) / 2, floorY + baseH / 2, (retZ0 + mainZ0) / 2, matSofa, 0.03);
+      const mainX0 = 16.90, mainX1 = 19.45, mainZ0 = -4.875, mainZ1 = -3.975;
+      const retX0 = 18.55, retZ0 = -5.50;
+      // A recessed timber foot leaves a narrow shadow below the upholstery.
+      soft(2.41,0.055,0.76,18.175,0.0875,-4.425,matFrame,0.012);
+      soft(0.76,0.055,0.625,19,0.0875,-5.11,matFrame,0.012);
+      soft(mainX1 - mainX0, baseH - 0.05, mainZ1 - mainZ0, (mainX0 + mainX1) / 2, floorY + baseH / 2 + 0.025, (mainZ0 + mainZ1) / 2, matSofa, 0.03);
+      soft(mainX1 - retX0, baseH - 0.05, mainZ0 - retZ0, (retX0 + mainX1) / 2, floorY + baseH / 2 + 0.025, (retZ0 + mainZ0) / 2, matSofa, 0.03);
       // Back cushions: along the main run (south) and the return (NE side)
       const backT = 0.22, backH = 0.50, backY = floorY + baseH + backH / 2 - 0.02;
       soft(mainX1 - mainX0, backH, backT, (mainX0 + mainX1) / 2, backY, mainZ1 - backT / 2, matSofa, 0.06);
       soft(backT, backH, mainZ1 - backT - retZ0, mainX1 - backT / 2, backY, (retZ0 + mainZ1 - backT) / 2, matSofa, 0.06);
       // Low arm at the open west end
       soft(0.20, 0.30, mainZ1 - mainZ0, mainX0 + 0.10, floorY + baseH + 0.13, (mainZ0 + mainZ1) / 2, matSofa, 0.06);
-      // Seat cushions: three on the main run, corner seat, one long chaise cushion on the return
+      // Two full seats beside the window-side chaise.
       const seatH = 0.14, seatY = floorY + baseH + seatH / 2 - 0.01;
       const seatZ0 = mainZ0 + 0.02, seatZ1 = mainZ1 - backT;
-      const runX0 = mainX0 + 0.20, runW = (retX0 - runX0) / 3;
-      const seatXs = [runX0, runX0 + runW, runX0 + 2 * runW, retX0];
-      for (let i = 0; i < seatXs.length - 1; i++) {
-        const x0 = seatXs[i] + 0.01, x1 = seatXs[i + 1] - 0.01;
-        soft(x1 - x0, seatH, seatZ1 - seatZ0, (x0 + x1) / 2, seatY, (seatZ0 + seatZ1) / 2, matSofaCushion, 0.05);
+      const runX0 = mainX0 + 0.20, runW = (retX0 - runX0) / 2;
+      for (let i = 0; i < 2; i++) {
+        const x = runX0 + (i + 0.5) * runW;
+        soft(runW - 0.02, seatH, seatZ1 - seatZ0, x, seatY, (seatZ0 + seatZ1) / 2, matSofaCushion, 0.05);
       }
       const cX0 = retX0 + 0.01, cX1 = mainX1 - backT - 0.01;
       soft(cX1 - cX0, seatH, seatZ1 - seatZ0, (cX0 + cX1) / 2, seatY, (seatZ0 + seatZ1) / 2, matSofaCushion, 0.05); // corner
@@ -2791,9 +2770,11 @@ export function buildHouse(textures, lighting) {
     // from the window so that diagonal stays clear, bedsides line up with the plan GPOs
     // (Master, Bed 2), and every bed stays clear of door swings and the WIR opening.
     {
-      const matLinen = new THREE.MeshStandardMaterial({ color: 0xf1ede5, roughness: 0.95 });
-      const matDuvet = new THREE.MeshStandardMaterial({ color: 0xcfc4b2, roughness: 0.97 });
-      const matThrow = new THREE.MeshStandardMaterial({ color: 0x8c8f7e, roughness: 0.98 }); // sage-olive throw
+      const weave = fabric();
+      const matLinen = warmSkyFill(weave(0xf1ede5));
+      const matSheet = warmSkyFill(weave(0xf1ede5));
+      const matDuvet = warmSkyFill(weave(0xcfc4b2));
+      const matThrow = warmSkyFill(weave(0x8c8f7e)); // sage-olive throw
       const matLampShade = new THREE.MeshStandardMaterial({
         color: 0xf3eadb, emissive: 0xffd9a8, emissiveIntensity: 0.35, roughness: 0.9,
       });
@@ -2806,13 +2787,13 @@ export function buildHouse(textures, lighting) {
         group.add(m);
         return m;
       };
-      const addBedside = (x, z, dir = 1) => {
-        soft(0.45, 0.42, 0.40, x, floorY + 0.21, z, matDiningTimber, 0.012);
-        soft(0.005, 0.01, 0.36, x + dir * 0.226, floorY + 0.30, z, matFrame, 0.002); // drawer reveal
+      const addBedside = (x, z, dir = 1, width = 0.40, shadeMat = matLampShade) => {
+        soft(0.45, 0.42, width, x, floorY + 0.21, z, matDiningTimber, 0.012);
+        soft(0.005, 0.01, width - 0.04, x + dir * 0.226, floorY + 0.30, z, matFrame, 0.002); // drawer reveal
         const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.22, 16), matCeramic);
         base.position.set(x, floorY + 0.42 + 0.11, z);
         group.add(base);
-        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 0.17, 20, 1, true), matLampShade);
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.13, 0.17, 20, 1, true), shadeMat);
         shade.position.set(x, floorY + 0.42 + 0.30, z);
         group.add(shade);
       };
@@ -2829,15 +2810,10 @@ export function buildHouse(textures, lighting) {
         soft(len - 0.10, 0.12, w - 0.10, xm, floorY + 0.06, zc, matFrame, 0.01);
         // Mattress + fitted sheet
         soft(len, 0.22, w, xm, floorY + 0.28 + 0.11, zc, matLinen, 0.05);
-        // Duvet over the lower ~75%, folded back at the top
-        const dLen = len * 0.74;
-        soft(dLen + 0.02, 0.06, w + 0.06, at(foot - dLen / 2), floorY + 0.50 + 0.03, zc, matDuvet, 0.03);
-        soft(0.22, 0.07, w + 0.06, at(foot - dLen + 0.11), floorY + 0.55, zc, matDuvet, 0.03); // fold
-        // Throw across the foot
-        soft(0.45, 0.065, w + 0.10, at(foot - 0.32), floorY + 0.565, zc, matThrow, 0.03);
-        // Pillows: two for wider beds, one for singles
-        const pillows = w >= 1.3 ? [-w / 4, w / 4] : [0];
-        for (const dz of pillows) soft(0.42, 0.13, Math.min(0.68, w / pillows.length - 0.08), at(headT + 0.26), floorY + 0.565, zc + dz, matLinen, 0.06);
+        addBedding(group, {
+          x: at(headT + 0.02), y: floorY + 0.50, z: zc, width: w, length: len, dir,
+          linen: matLinen, sheet: matSheet, duvet: matDuvet, throwRug: matThrow,
+        });
         // Bedside tables
         if (sides[0]) addBedside(at(0.25), zc - w / 2 - 0.30, dir);
         if (sides[1]) addBedside(at(0.25), zc + w / 2 + 0.30, dir);
@@ -2846,9 +2822,7 @@ export function buildHouse(textures, lighting) {
       // Master (x 0.22–3.59): King 1.83 x 2.03 on the SW wall, centred between the plan's
       // bedside GPOs (z = -3.40 / -1.10). Foot ends at x≈2.35, leaving the WIR opening
       // (x 2.44–3.59 on the north wall) and a 1.2m path to the east wall clear.
-      // Master: no bedside tables (they crowded Door 8 to the Ensuite). Bed shifted 0.4m
-      // toward the window (centre z -1.85) so there is ~1.1m clear in front of Door 8, with
-      // wall-mounted reading lights either side of the headboard instead.
+      // Bed sits 0.4m toward the window (centre z -1.85) to keep the approach to Door 8 clear.
       addBed('Master_Bed', 0.22, -1.85, 1.83, 2.03, [false, false]);
       // 55" Wall-mounted Master TV + slim bracket on the opposite dividing wall (x = 3.54, centred at z = -1.85 facing bed)
       {
@@ -2856,99 +2830,23 @@ export function buildHouse(textures, lighting) {
         addBox(0.024, 0.30, 0.44, 3.537 - 0.012, 1.42, -1.85, matFrame);        // low-profile wall mount bracket
         addBox(0.036, 0.70, 1.23, 3.537 - 0.042, 1.42, -1.85, matMasterTV);     // 55" slim wall-mounted TV
       }
-      // 2x About Space Damar 200mm LED Wall Lights beside the Master King bed
-      // Sculptural organic veined white alabaster/marble disc (Ø200mm) with warm diffused ambient wall halo
+      // Slim 300 mm bedside tables with lamps; both stay clear of the Door 8 opening (x 0.70-1.57).
       {
-        const damarTex = (() => {
-          const c = document.createElement('canvas');
-          c.width = 512; c.height = 512;
-          const ctx = c.getContext('2d');
-          const grad = ctx.createRadialGradient(256, 256, 24, 256, 256, 256);
-          grad.addColorStop(0, '#fff9ef');
-          grad.addColorStop(0.65, '#f6efe2');
-          grad.addColorStop(1, '#e6dccb');
-          ctx.fillStyle = grad;
-          ctx.fillRect(0, 0, 512, 512);
-          const veins = [
-            [[40, 140], [180, 210], [340, 170], [480, 260]],
-            [[20, 310], [160, 270], [310, 350], [490, 320]],
-            [[110, 40], [220, 190], [260, 360], [390, 480]],
-            [[370, 50], [300, 180], [210, 290], [90, 460]],
-          ];
-          for (const v of veins) {
-            ctx.beginPath();
-            ctx.moveTo(v[0][0], v[0][1]);
-            ctx.bezierCurveTo(v[1][0], v[1][1], v[2][0], v[2][1], v[3][0], v[3][1]);
-            ctx.strokeStyle = 'rgba(148, 136, 120, 0.24)';
-            ctx.lineWidth = 6;
-            ctx.stroke();
-            ctx.strokeStyle = 'rgba(115, 102, 86, 0.16)';
-            ctx.lineWidth = 2;
-            ctx.stroke();
-          }
-          const tex = new THREE.CanvasTexture(c);
-          tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = 4;
-          return tex;
-        })();
-
-        const matDamarMarble = new THREE.MeshStandardMaterial({
-          map: damarTex,
-          color: 0xfff8ee,
-          emissive: 0xffd59c,
-          emissiveMap: damarTex,
-          emissiveIntensity: 0.85,
-          roughness: 0.32,
-          metalness: 0.02,
+        const shade = matLampShade.clone();
+        lighting?.onMoodChange?.((mood) => {
+          shade.emissiveIntensity = mood === 'dusk' ? 0.95 : mood === 'golden' ? 0.6 : 0.2;
         });
-        const matDamarBack = new THREE.MeshStandardMaterial({
-          color: 0xd8d4cc,
-          roughness: 0.35,
-          metalness: 0.65,
-        });
-        const matDamarHalo = new THREE.MeshBasicMaterial({
-          color: 0xffd89e,
-          transparent: true,
-          opacity: 0.24,
-          depthWrite: false,
-        });
-
-        const zc = -1.85, half = (1.83 + 0.10) / 2, y = 0.06 + 1.28;
-        [zc - half - 0.22, zc + half + 0.22].forEach((z, idx) => {
-          const sconce = new THREE.Group();
-          sconce.name = `Damar_Wall_Light_Master_${idx + 1}`;
-          sconce.position.set(0.22, y, z);
-
-          const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.022, 24), matDamarBack);
-          collar.rotation.z = -Math.PI / 2;
-          collar.position.x = 0.011;
-          sconce.add(collar);
-
-          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.102, 32, 20), matDamarMarble);
-          dome.scale.set(0.26, 1.0, 0.96);
-          dome.position.x = 0.036;
-          dome.castShadow = true;
-          dome.receiveShadow = true;
-          sconce.add(dome);
-
-          const halo = new THREE.Mesh(new THREE.RingGeometry(0.088, 0.195, 32), matDamarHalo);
-          halo.rotation.y = Math.PI / 2;
-          halo.position.x = 0.003;
-          sconce.add(halo);
-
-          group.add(sconce);
-        });
+        for (const z of [-1.85 - 1.135, -1.85 + 1.135]) {
+          addBedside(0.47, z, 1, 0.30, shade);
+          lighting?.addWarmLight([0.47, floorY + 0.74, z], 0.85, 3.0, 0xffcf98);
+        }
       }
-      // Kids' rooms (Bed 2 x 3.59–6.68, Bed 3 x 6.68–9.77; both z -4.00..-0.22):
-      //   - ROBE on the hall wall where PD26221-05 draws it (Bed 2 west of Door 9, Bed 3
-      //     east of Door 10), sized down to 1.2m W x 0.55m D x 2.1m H (hanging depth), sliding doors.
-      //   - King single 1.07 x 2.03, head on the west wall (East view kept), one bedside
-      //     on the window side touching the SE wall; bed frame spans z -1.84..-0.67.
-      //   - Homework desk 1000 x 500 at the door end of the room (see addDesk below).
-      // Bed 2 mirrors Bed 3 (head on its EAST wall x 6.625, beside the desk) so the two kids'
-      // rooms are true mirror images: door | desk + bed head | robe on the opposite corner.
+      // Bed 2 keeps the king single and study desk.
       addBed('Bed_2_Bed', 6.625, -1.255, 1.07, 2.03, [false, true], -1); // side table touches SE wall
-      addBed('Bed_3_Bed', 6.735, -1.255, 1.07, 2.03, [false, true]); // side table touches SE wall (z -0.22)
+      // Centre on the finished wall. Slim 300 mm tables clear the swing of Door 10.
+      const bed3Centre = (-3.945 - 0.22) / 2;
+      addBed('Bed_3_Bed', 6.735, bed3Centre, 1.38, 1.88, [false, false]);
+      for (const side of [-1, 1]) addBedside(6.985, bed3Centre + side * 0.92, 1, 0.30);
 
       // Bed 2: 1x About Space Mesa 200 LED Wall Light (200mmL x 90mmH x 80mmD, white aluminium)
       //        on the OTHER (west) side of W5 window (x = 4.015, z = -0.22) at 1900mm AFFL (y = 1.96m)
@@ -3019,12 +2917,6 @@ export function buildHouse(textures, lighting) {
           group.add(g);
         }
       }
-      // NB electrical: desks need a GPO + data at ~1.0m — Bed 2 on its east wall (x 6.625,
-      // z ≈ -2.6), Bed 3 on its west wall (x 6.735, z ≈ -2.6). Both rooms now have the bed
-      // head on the shared x≈6.68 wall, so the plan's bedside GPOs (Bed 2 west wall x 3.643,
-      // Bed 3 east wall x 9.717) sit at the foot of each bed — move one per room beside the
-      // bedside table on the shared wall (z ≈ -0.6).
-
       const matRobe = matJapandiCab;
       const addRobe = (name, x0, x1) => {
         const z0 = -3.945, depth = 0.55, h = 2.10, zf = z0 + depth;
@@ -3071,13 +2963,8 @@ export function buildHouse(textures, lighting) {
           soft(0.03, 0.44, 0.03, cx + dx, floorY + 0.22, cz + dz, matDiningTimber, 0.006);
         }
       };
-      // Desks moved to the DOOR end of each room so the strip past the bed foot to the
-      // window side stays a full ~0.85m clear. Both clear their door leaf at 90°.
       // Bed 2: east wall, just inside Door 9 (hinge x 6.475; leaf reaches z -3.13).
       addDesk('Bed_2_Desk', 6.625, -1, -3.08, -2.08);
-      // Bed 3: west wall beside Door 10 (hinge x 6.855) — the east corner holds the robe,
-      // so a desk there would block it. Desk ends just short of the bed head.
-      addDesk('Bed_3_Desk', 6.735, +1, -3.06, -2.06);
 
       // Office / Bed 4 built-in BENCH (desk) per PD26221-05: along the east wall
       // (inner face x ≈ 13.07), 600 deep, from the hall wall (z -5.055) to just short of
@@ -3153,7 +3040,7 @@ export function buildHouse(textures, lighting) {
     //   x = 3.59 + (px - 352) * 0.01175 (Master|Bed 2 wall = px 352)
     //   z piecewise: NW rooms px 63..306 -> z -7.93..-5.00; hall 306..405 -> -5.00..-4.00;
     //                SE rooms 405..718 -> -4.00..-0.22
-    // Discs only (emissive) — no point lights, which blew out pale finishes.
+    // Shielded apertures and local diffuse light keep the adjoining rooms unaffected.
     // ---------------------------------------------------------------
     {
       const rcpX = (px) => 3.59 + (px - 352) * 0.01175;
@@ -3164,8 +3051,14 @@ export function buildHouse(textures, lighting) {
       const rakedUnderY = (z) =>
         (mainRoofY(-6.4) + mainRoofY(-0.2)) / 2 - 0.48 - 0.041 - (z + 3.30) * Math.tan(rakedTilt);
       const ceilingAt = (x, z) => x < 13.2 ? { y: ceilH, tilt: 0 } : { y: rakedUnderY(z), tilt: rakedTilt };
-      const matDL = new THREE.MeshStandardMaterial({ color: 0xfff4dc, emissive: 0xffd78a, emissiveIntensity: 1.6 });
-      const matDLTrim = new THREE.MeshStandardMaterial({ color: 0xffd58a, emissive: 0xffb040, emissiveIntensity: 1.3, roughness: 0.4 });
+      const matDL = new THREE.MeshStandardMaterial({ color: 0xffefdc, emissive: 0xffd29c, emissiveIntensity: 1.1925 });
+      const matDLTrim = new THREE.MeshStandardMaterial({ color: 0xf4f1eb, roughness: 0.78 });
+      const baffle = new THREE.MeshStandardMaterial({ color: 0x776e63, roughness: 0.85, side: THREE.BackSide });
+      const hallLevel = { value: 0.45 };
+      lighting?.onMoodChange(mood => {
+        hallLevel.value = mood === 'dusk' ? 0.85 : mood === 'golden' ? 0.45 : 0.14;
+        matDL.emissiveIntensity = 0.45 + hallLevel.value * 1.65;
+      });
       const matVent = new THREE.MeshStandardMaterial({ color: 0xb9bdc1, roughness: 0.6 });
       const matVentGrille = new THREE.MeshStandardMaterial({ color: 0x5e6266, roughness: 0.7 });
       const fixtures = new THREE.Group();
@@ -3179,11 +3072,13 @@ export function buildHouse(textures, lighting) {
         fixtures.add(g);
         return g;
       };
-      const disc = (g, r, h, y, mat) => {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 24), mat);
-        m.position.y = y;
-        g.add(m);
-      };
+      // The small lens sits above a tapered inner lip so it disappears at grazing angles.
+      const trimGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(0.035, 0), new THREE.Vector2(0.046, 0),
+        new THREE.Vector2(0.047, 0.002), new THREE.Vector2(0.047, 0.016),
+      ], 32);
+      const baffleGeo = new THREE.CylinderGeometry(0.018, 0.035, 0.012, 32, 1, true);
+      const lensGeo = new THREE.CircleGeometry(0.018, 32).rotateX(Math.PI / 2);
       const downlights = {
         Ensuite: [[118, 245]],
         WIR: [[297, 152], [297, 298]],
@@ -3202,9 +3097,45 @@ export function buildHouse(textures, lighting) {
       for (const [room, pts] of Object.entries(downlights)) {
         for (const [px, py] of pts) {
           const g = mountCeiling('Downlight_' + room, px, py);
-          disc(g, 0.05, 0.008, -0.004, matDLTrim);   // 100mm trim ring
-          disc(g, 0.038, 0.006, -0.009, matDL);      // LED face
+          for (const [geometry, material, y] of [
+            [trimGeo, matDLTrim, -0.015], [baffleGeo, baffle, -0.009], [lensGeo, matDL, -0.003],
+          ]) {
+            const part = new THREE.Mesh(geometry, material);
+            part.position.y = y;
+            g.add(part);
+          }
         }
+      }
+
+      // Evaluate the three broad pools on actual plaster and door surfaces. No
+      // transparent planes across openings and no point lights leaking into bedrooms.
+      const hallX = downlights.Hall.map(([px]) => rcpX(px));
+      for (const material of [matInteriorWall, matDoorJamb, matIntDoor]) {
+        const skyFill = material.onBeforeCompile; // keep the warm sky fill underneath
+        const skyKey = material.customProgramCacheKey();
+        material.customProgramCacheKey = () => 'hallDiffuse|' + skyKey;
+        material.onBeforeCompile = shader => {
+          skyFill(shader);
+          shader.uniforms.hallLevel = hallLevel;
+          shader.uniforms.hallX = { value: new THREE.Vector3(...hallX) };
+          shader.vertexShader = 'varying vec3 housePos;\n' + shader.vertexShader.replace(
+            '#include <project_vertex>', `#include <project_vertex>
+            housePos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+          shader.fragmentShader = `varying vec3 housePos;
+            uniform vec3 hallX;
+            uniform float hallLevel;
+          ` + shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            float hallDepth = abs(housePos.z + 4.5);
+            if (hallDepth < 0.55 && housePos.x > 3.59 && housePos.x < 13.15) {
+              float dropY = 2.55 - housePos.y;
+              float spread = 0.5 + 0.55 * max(dropY, 0.0);
+              vec3 offsetX = (vec3(housePos.x) - hallX) / spread;
+              float pools = dot(exp(-offsetX * offsetX), vec3(1.0));
+              float fade = smoothstep(0.02, 0.62, dropY) * exp(-0.68 * dropY);
+              fade *= 1.0 - smoothstep(0.46, 0.55, hallDepth);
+              totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.40) * hallLevel * pools * fade;
+            }`);
+        };
       }
 
       // About Space Camilla Ceiling Light (Ø250mm ribbed champagne glass shade + matte black canopy)
@@ -3510,16 +3441,16 @@ export function buildHouse(textures, lighting) {
       group.add(trim);
     }
 
-    // Recessed matte-black downlight bezels + warm LED baffles under deck eaves (1 centred on deck + 1 above deck stairs)
-    for (const [lx, lz] of [[17.4, 1.3], [13.10, 1.66]]) {
+    // Recessed matte-black downlight bezels + warm LED baffles evenly spaced along the deck eaves (x = 13.15..20.00)
+    for (const [lx, lz] of [[14.86, 1.30], [18.29, 1.30]]) {
       const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.018, 18), matFrame);
       bezel.position.set(lx, mainRoofY(lz) - 0.068, lz);
       roofGroup.add(bezel);
       const puck = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.012, 16), matWarmLED);
       puck.position.set(lx, mainRoofY(lz) - 0.074, lz);
       roofGroup.add(puck);
+      lighting?.addWarmLight([lx, mainRoofY(lz) - 0.18, lz], 1.65, 6.4, 0xffc58f);
     }
-    lighting?.addWarmLight([13.10, mainRoofY(1.66) - 0.18, 1.66], 2.2, 5.8, 0xff9a3c); // Warm downlight above deck stairs
   }
 
   // 8. Elevated Spotted-Gum Timber Deck (Original Plan Length x=13.15..20.0, 2.28m deep) + Semi-Frameless Glass Balustrade + Outer Stair Rail

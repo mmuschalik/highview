@@ -1,4 +1,5 @@
 import { siteCorners } from './siteLayout.js';
+import { gradeStreets } from './streets.js';
 
 /** NE clothesline gravel pad footprint and its level bench height (shared with siteAndGarden.js). */
 export const clothesPad = { x0: 21.85, x1: 24.60, z0: -2.80, z1: -0.90, y: -0.95 };
@@ -14,7 +15,7 @@ export const clothesPad = { x0: 21.85, x1: 24.60, z0: -2.80, z1: -0.90, y: -0.95
  *
  * Site slopes gently from NW (RL ~87.9 / y=+0.65) down toward SE/South (RL ~85.4 / y=-1.8).
  */
-export function terrainHeight(x, z) {
+export function terrainHeight(x, z, streets = true) {
   // Survey-calibrated hillside slope matching PD26221-01 (0.2m contours: RL 88.00 NW -> 84.80 SE)
   // and PD26221-07 SE Elevation (exact 1507mm drop from FFL 87.240 at outer-east deck corner x=19.86, z=2.16)
   let h = -0.20 - 0.056 * x - 0.090 * z;
@@ -56,16 +57,18 @@ export function terrainHeight(x, z) {
     h = h * (1 - smoothB * 0.90) + driveTarget * (smoothB * 0.90);
   }
 
-  // Gently grade the Highview Court cul-de-sac bowl & road stem (matching RL 87.60 NW -> 87.20 E contours)
+  // Gently grade the Highview Court cul-de-sac bowl (matching RL 87.60 NW -> 87.20 E contours)
   // so the road surface stays realistically level/crowned rather than plunging with the eastern gully
   if (x >= 25.0 && x <= 52.0 && z >= -44.0 && z <= 3.0) {
     const bx = Math.max(0, Math.min(1, (x - 25.0) / 5.5));
     const bz = z <= -2.0 ? 1.0 : Math.max(0, 1 - (z + 2.0) / 5.0);
-    const roadBlend = bx * bz * 0.85;
+    const out = Math.max(0, Math.min(1, (52.0 - x) / 8.0));
+    const roadBlend = bx * bz * out * 0.85;
     // Gentle crossfall across cul-de-sac from +0.25 (NW / RL 87.49) down to -0.15 (E / RL 87.09)
     const roadTarget = -0.10 - 0.025 * (z + 9.0) - 0.012 * (x - 30.0);
     h = h * (1 - roadBlend) + roadTarget * roadBlend;
   }
+  if (streets) h = gradeStreets(x, z, h);
 
   // Gently berm the planted earth against the outer side of the NE front Corten/gravel steps
   // (strictly OUTSIDE the east masonry wall x >= 20.05 so zero soil breaches into the eastern subfloor!)

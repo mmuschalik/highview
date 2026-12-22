@@ -51,7 +51,9 @@ export function mineralFinishes() {
     map.anisotropy = 4;
     return new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 0.002, roughness: 0.95 });
   }
-  return { wall: finish(0xd6c9b8, 1), ceiling: finish(0xeae3d8, 0.4) };
+  // Warm beige plaster with a muted olive undertone.
+  const wall = finish(0xcec3a9, 1);
+  return { wall, ceiling: finish(0xeae3d8, 0.4) };
 }
 
 // Project once in house coordinates, including the cloned plaster linings.

@@ -1,12 +1,33 @@
 import * as THREE from 'three';
 import { Sky } from 'three/examples/jsm/objects/Sky.js';
 
+// Each lamp only reaches a few metres, but three.js evaluates the full BRDF for every point light
+// at every pixel. Skip lamps whose contribution is already zero: same image, much cheaper frames.
+{
+  const call = 'getPointLightInfo( pointLight, geometryPosition, directLight );';
+  const direct = 'RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );';
+  const chunk = THREE.ShaderChunk.lights_fragment_begin;
+  const at = chunk.indexOf(direct, chunk.indexOf(call));
+  if (chunk.includes(call) && at > 0) {
+    THREE.ShaderChunk.lights_fragment_begin =
+      `${chunk.slice(0, at)}if ( directLight.visible ) ${chunk.slice(at)}`;
+  }
+}
+
+// Equinox sun over Riverside (41.42 S), in the model frame: +X bears 30 deg true, +Z bears 120.
+function sunAt(hoursAfterNoon, target) {
+  const lat = THREE.MathUtils.degToRad(41.42), hour = hoursAfterNoon * Math.PI / 12;
+  const east = -Math.sin(hour), north = Math.sin(lat) * Math.cos(hour), up = Math.cos(lat) * Math.cos(hour);
+  return target.set(east * 0.5 + north * 0.866, up, east * 0.866 - north * 0.5).normalize();
+}
+
 /**
  * Rich Golden-Hour Tasmanian Sky + PMREM + crisp 4096px shadows + warm 2700K interior & landscape glow.
  */
 export function setupLighting(scene, renderer) {
   const sky = new Sky();
   sky.scale.setScalar(1000);
+  sky.name = 'Sky';
   scene.add(sky);
 
   const sunDir = new THREE.Vector3();
@@ -39,7 +60,7 @@ export function setupLighting(scene, renderer) {
   const moodListeners = [];
   const onMoodChange = (fn) => { moodListeners.push(fn); };
 
-  function addWarmLight(pos, intensity, distance, color = 0xff9430) {
+  function addWarmLight(pos, intensity, distance, color = 0xffc58f) {
     const l = new THREE.PointLight(color, intensity, distance, 1.85);
     l.position.set(pos[0], pos[1], pos[2]);
     scene.add(l);
@@ -47,22 +68,21 @@ export function setupLighting(scene, renderer) {
     return l;
   }
 
-  // Rich 2700K warm amber interior & architectural accent lighting (warm glow visible in every window!)
-  addWarmLight([14.41, 3.95, -7.15], 3.2, 7.2, 0xff9230); // Entry porch soffit warm amber downlight
-  addWarmLight([17.3, 2.25, -2.2], 5.5, 10.5, 0xff9634);  // Dining interior warm golden glow
-  addWarmLight([17.5, 2.30, -4.8], 4.8, 10.0, 0xff922e);  // Living interior warm golden glow
-  addWarmLight([14.8, 2.15, -1.8], 3.6, 8.5, 0xff9a3a);   // Kitchen interior glow
-  addWarmLight([11.0, 1.95, -1.6], 3.4, 7.5, 0xff9a3a);   // Utility/W1 warm interior glow!
-  addWarmLight([7.8, 1.95, -1.8], 2.8, 7.0, 0xff9a3a);    // Bed 3 warm interior glow
-  addWarmLight([4.8, 1.95, -1.8], 2.8, 7.0, 0xff9a3a);    // Bed 2 warm interior glow
-  addWarmLight([17.4, 2.75, 1.25], 2.6, 6.8, 0xff9a3c);   // Covered deck eaves downlight (single centred)
+  // 0xffc58f approximates real 2700K lamps; deeper ambers turn whole rooms orange at dusk.
+  // Rich 2700K warm interior & architectural accent lighting (warm glow visible in every window!)
+  addWarmLight([14.41, 3.95, -7.15], 2.18, 7.2, 0xffc58f); // Entry porch soffit warm amber downlight
+  addWarmLight([17.3, 2.25, -2.2], 3.74, 10.5, 0xffc58f);  // Dining interior warm golden glow
+  addWarmLight([17.5, 2.30, -4.8], 3.26, 10.0, 0xffc58f);  // Living interior warm golden glow
+  addWarmLight([14.8, 2.15, -1.8], 2.45, 8.5, 0xffc58f);   // Kitchen interior glow
+  addWarmLight([11.0, 1.95, -1.6], 2.31, 7.5, 0xffc58f);   // Utility/W1 warm interior glow!
+  addWarmLight([7.8, 1.95, -1.8], 1.90, 7.0, 0xffc58f);    // Bed 3 warm interior glow
+  addWarmLight([4.8, 1.95, -1.8], 1.90, 7.0, 0xffc58f);    // Bed 2 warm interior glow
 
   let currentEnvRT = null;
 
   function applyMood(mood = 'golden') {
     const uniforms = sky.material.uniforms;
-    let elevation = 12.2;
-    let azimuth = 56;
+    let hour = 0; // solar time: midday sun is due north
     let warmMult = 1.0;
 
     if (mood === 'golden') {
@@ -71,8 +91,7 @@ export function setupLighting(scene, renderer) {
       uniforms['rayleigh'].value = 2.8;
       uniforms['mieCoefficient'].value = 0.0045;
       uniforms['mieDirectionalG'].value = 0.82;
-      elevation = 12.2;
-      azimuth = 56;
+      hour = 4.8; // low in the west, just clear of the hill
       sunLight.color.setHex(0xffd6a2);
       sunLight.intensity = 3.6;
       hemiLight.color.setHex(0x7aaae4);
@@ -87,13 +106,12 @@ export function setupLighting(scene, renderer) {
       uniforms['rayleigh'].value = 3.4;
       uniforms['mieCoefficient'].value = 0.006;
       uniforms['mieDirectionalG'].value = 0.86;
-      elevation = 3.5;
-      azimuth = 48;
+      hour = 5.75; // behind the western hill
       sunLight.color.setHex(0xff8c48);
-      sunLight.intensity = 1.15;
+      sunLight.intensity = 0.3; // only the glow of the western sky reaches the house
       hemiLight.color.setHex(0x466596);
       hemiLight.groundColor.setHex(0x2b221a);
-      hemiLight.intensity = 0.38;
+      hemiLight.intensity = 0.8;
       scene.fog.color.setHex(0x4e556b);
       scene.fog.density = 0.0034;
       renderer.toneMappingExposure = 0.94;
@@ -103,9 +121,9 @@ export function setupLighting(scene, renderer) {
       uniforms['rayleigh'].value = 1.4;
       uniforms['mieCoefficient'].value = 0.0025;
       uniforms['mieDirectionalG'].value = 0.76;
-      elevation = 42.0;
-      azimuth = 35;
-      sunLight.color.setHex(0xfff4e4);
+      // 9am standard time (10am daylight saving): sun in the north-east.
+      if (mood === 'morning') hour = -3.1;
+      sunLight.color.setHex(mood === 'morning' ? 0xffecd2 : 0xfff4e4);
       sunLight.intensity = 3.2;
       hemiLight.color.setHex(0xa8cef8);
       hemiLight.groundColor.setHex(0x736c58);
@@ -116,9 +134,7 @@ export function setupLighting(scene, renderer) {
       warmMult = 0.3;
     }
 
-    const phi = THREE.MathUtils.degToRad(90 - elevation);
-    const theta = THREE.MathUtils.degToRad(azimuth);
-    sunDir.setFromSphericalCoords(1, phi, theta);
+    sunAt(hour, sunDir);
     uniforms['sunPosition'].value.copy(sunDir);
 
     sunLight.position.copy(sunDir).multiplyScalar(65).add(new THREE.Vector3(11, 0, -2));
@@ -167,49 +183,10 @@ export function setupLighting(scene, renderer) {
     currentEnvRT = pmrem.fromScene(envScene, 0.03);
     scene.environment = currentEnvRT.texture;
     scene.environmentIntensity = mood === 'dusk' ? 0.49 : 0.73;
-    for (const fn of moodListeners) fn(mood);
+    // Lamps and haze behave as in full daylight.
+    for (const fn of moodListeners) fn(mood === 'morning' ? 'midday' : mood);
   }
 
   applyMood('golden');
-  return { applyMood, addWarmLight, warmLights, onMoodChange };
-}
-
-// Illustrative distant terrain outside the surveyed site. No shadow or reflection passes.
-export function addDistantHills(scene, lighting) {
-  const layers = [];
-  for (let layer = 0; layer < 3; layer++) {
-    const positions = [], colors = [], indices = [];
-    const radius = 100 + layer * 58;
-    const segments = 1536;
-    const base = new THREE.Color([0x73806a, 0x758687, 0x96a4ae][layer]);
-    for (let i = 0; i <= segments; i++) {
-      const angle = i * Math.PI * 2 / segments;
-      const a = angle + layer * 2.14;
-      const slope = 0.052 + 0.045 * layer + Math.sin(5*a)*0.032 +
-        Math.sin(11*a)*0.014 + Math.cos(27*a)*0.006 + Math.sin(143*a)*0.002;
-      for (let j = 0; j <= 4; j++) {
-        const r = radius - j * 8;
-        const y = j === 4 ? -32 : radius * slope - j * (4 + layer*2 + Math.sin(9*a));
-        positions.push(11+r*Math.cos(angle), y, -2+r*Math.sin(angle));
-        const tone = 0.96 - 0.1*j + 0.12*Math.sin(15*a+j) + 0.045*Math.cos(231*a);
-        colors.push(...base.clone().multiplyScalar(tone).toArray());
-        if (i && j) {
-          const k = i*5+j;
-          indices.push(k-6,k-5,k,k-6,k,k-1);
-        }
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions,3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
-    geo.setIndex(indices);
-    const mat = new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
-    const ridge = new THREE.Mesh(geo,mat);
-    ridge.name = 'Distant ridge';
-    scene.add(ridge);
-    layers.push(mat);
-  }
-  lighting.onMoodChange(mood => {
-    for (const material of layers) material.color.setHex(mood === 'dusk' ? 0x737e94 : 0xffffff);
-  });
+  return { applyMood, addWarmLight, warmLights, onMoodChange, sunDir };
 }

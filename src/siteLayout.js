@@ -110,11 +110,6 @@ export const neighbourFenceRuns = [
   ].map(run => run.map(parcelPoint)),
 ];
 
-// Direction of the street edge beside the western parcels, away from the bulb.
-const streetStart = fromPlanBuild(248, 151);
-const streetEnd = fromPlanBuild(229, 38);
-export const streetHeading = Math.atan2(streetEnd[1] - streetStart[1], streetEnd[0] - streetStart[0]);
-
 // Shared polygon clearance for planting and other site elements.
 export function insideLot(x, z, clearance = 0) {
   let inside = false;

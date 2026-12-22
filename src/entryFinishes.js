@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export function addEntryJoinery(group, oak, height) {
+export function addEntryJoinery(group, oak, height, finish = m => m) {
   const timber = oak.clone();
   timber.roughness = 0.57;
   timber.metalness = 0;
@@ -52,7 +52,7 @@ export function addEntryJoinery(group, oak, height) {
     grain(slat, i, true);
   }
 
-  const paint = new THREE.MeshStandardMaterial({ color: 0xe3dacd, roughness: 0.68 });
+  const paint = finish(new THREE.MeshStandardMaterial({ color: 0xe3dacd, roughness: 0.68 }));
   const recess = new THREE.MeshStandardMaterial({ color: 0x776858, roughness: 0.85 });
   // Finished floor is at y=.06. Preserve the original seat height and footprint.
   part('Recessed plinth', [0.515, 0.05, 1.03], [13.4575, 0.085, -5.62], recess);

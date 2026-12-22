@@ -5,7 +5,34 @@ import { wovenMaterial } from './kitchen.js';
 export const shelfHeights = [1.48, 1.90];
 export const shelfThickness = 0.035;
 
-export function furnishPantry(parent, oak) {
+export function concealedStripWash(lighting) {
+  // Bake the strip falloff onto the plaster to keep the lights local to this room.
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  const wash = ctx.createLinearGradient(0,0,0,64);
+  wash.addColorStop(0,'#ffd29c');
+  wash.addColorStop(0.45,'#ffd29c88');
+  wash.addColorStop(1,'#ffd29c00');
+  ctx.fillStyle = wash;
+  ctx.fillRect(0,0,256,64);
+  const ends = ctx.createLinearGradient(0,0,256,0);
+  for (const [at,color] of [[0,'transparent'],[0.14,'white'],[0.86,'white'],[1,'transparent']]) ends.addColorStop(at,color);
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.fillStyle = ends;
+  ctx.fillRect(0,0,256,64);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const light = new THREE.MeshBasicMaterial({map, transparent:true, opacity:0.38,
+    blending:THREE.AdditiveBlending, depthWrite:false});
+  lighting?.onMoodChange(mood => {
+    light.opacity = mood === 'dusk' ? 0.62 : mood === 'golden' ? 0.38 : 0.16;
+  });
+  return light;
+}
+
+export function furnishPantry(parent, oak, light) {
   const pantry = new THREE.Group();
   pantry.name = 'Pantry shelves and storage';
   pantry.position.set(11.535,0,-2.25);
@@ -23,26 +50,6 @@ export function furnishPantry(parent, oak) {
   place(new THREE.CylinderGeometry(0.009,0.009,0.022,16).rotateZ(Math.PI/2),brass,0.58,0.823,0.42);
   place(new THREE.SphereGeometry(0.017,24,16).scale(0.55,1,1),brass,0.596,0.823,0.42);
 
-  // Bake the strip falloff onto the plaster to keep the lights local to this room.
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  const wash = ctx.createLinearGradient(0,0,0,64);
-  wash.addColorStop(0,'#ffbc60');
-  wash.addColorStop(0.35,'#ffbc6066');
-  wash.addColorStop(1,'#ffbc6000');
-  ctx.fillStyle = wash;
-  ctx.fillRect(0,0,256,64);
-  const ends = ctx.createLinearGradient(0,0,256,0);
-  for (const [at,color] of [[0,'transparent'],[0.14,'white'],[0.86,'white'],[1,'transparent']]) ends.addColorStop(at,color);
-  ctx.globalCompositeOperation = 'destination-in';
-  ctx.fillStyle = ends;
-  ctx.fillRect(0,0,256,64);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  const light = new THREE.MeshBasicMaterial({map, transparent:true, opacity:0.82,
-    blending:THREE.AdditiveBlending, depthWrite:false});
   for (const y of shelfHeights) {
     const board = new THREE.BoxGeometry(0.36,shelfThickness,2);
     const {position,uv,normal} = board.attributes;

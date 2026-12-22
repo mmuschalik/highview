@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { terrainHeight, drivewayProfile, clothesPad } from './terrain.js';
-import { siteCorners, streetHeading, neighbourFenceRuns, neighbourDriveways, lotBoundary, insideLot } from './siteLayout.js';
+import { siteCorners, neighbourFenceRuns, neighbourDriveways, lotBoundary, insideLot } from './siteLayout.js';
+import { court, tennyson, courtBulb, streetPoint, distanceTo, gradeStreets, smooth } from './streets.js';
 import { lawnOutline, boundaryPoint, inPlantingBed, nearGardenPath, frontGarden, inPolygon, SPA_X, SPA_Z } from './gardenLayout.js';
 
 function seededRand(seed) {
@@ -119,7 +120,7 @@ export function buildSiteAndGarden(textures, lighting) {
 
   const matWarmLED = new THREE.MeshStandardMaterial({
     color: 0xffce82,
-    emissive: 0xff9630,
+    emissive: 0xffc58f,
     emissiveIntensity: 2.2,
     roughness: 0.2,
   });
@@ -223,7 +224,7 @@ export function buildSiteAndGarden(textures, lighting) {
     group.add(terrain);
   }
 
-  function addConformingStrip(centerPts, halfWidthFn, mat, lift = 0.12, uvScale = 0.35) {
+  function addConformingStrip(centerPts, halfWidthFn, mat, lift = 0.12, uvScale = 0.35, ground = terrainHeight) {
     const segs = centerPts.length;
     const positions = [], uvs = [], indices = [];
     const cols = 6;
@@ -239,7 +240,7 @@ export function buildSiteAndGarden(textures, lighting) {
         const f = (c / cols) * 2 - 1;
         const wx = p[0] + nx * hw * f;
         const wz = p[1] + nz * hw * f;
-        const wy = terrainHeight(wx, wz) + lift;
+        const wy = ground(wx, wz) + lift;
         positions.push(wx, wy, wz);
         uvs.push(wx * uvScale, wz * uvScale);
       }
@@ -365,28 +366,28 @@ export function buildSiteAndGarden(textures, lighting) {
       group.add(joint);
     }
 
-    // Highview Court Cul-de-Sac (PD26221-01 Site Plan & PD26221-03 Locality Plan):
-    // Approaches from Tennyson Drive (-Z / NNW) and terminates in a C1-smooth circular turning bowl
-    // right outside the 2.38m + 5.82m frontage & existing crossover.
-    const cx = 36.8, cz = -8.6;
-    const stemLen = 34.0; // reaches z ≈ -42 toward Tennyson Drive
-    const R = 7.8;        // cul-de-sac asphalt bulb radius
-    const W = 3.2;        // approach carriageway half-width (6.4m total width)
+    // Highview Court: circular turning bowl outside the existing crossover (PD26221-01), climbing
+    // north-east to its real junction with Tennyson Drive.
+    const R = courtBulb.radius;
+    const W = court.half;
     const rF = 5.0;       // tangent fillet radius from bulb to stem
     const tF = W + rF;
     const sF = Math.sqrt((R + rF) * (R + rF) - tF * tF);
     const sTan = (sF * R) / (R + rF);
-
-    // Local cul-de-sac basis: u points up the stem toward Tennyson Drive (-Z, slightly +X); v points +X
-    const ux = Math.cos(streetHeading), uz = Math.sin(streetHeading);
-    const vx = -uz, vz = ux;
-    const toWorld = (s, t) => [cx + s * ux + t * vx, cz + s * uz + t * vz];
+    const rJ = 6.0;       // kerb return radius at Tennyson Drive
+    const stemLen = court.length - tennyson.half;
+    const toWorld = (s, t) => streetPoint(court, s, t);
+    // Past the detailed site terrain the streets carry their own levels.
+    const onSite = (x, z) => x < 58 && z > -42;
+    const streetY = (x, z) => (onSite(x, z) ? terrainHeight(x, z) : gradeStreets(x, z, 0))
+      + 0.07 * smooth(9, 15, Math.hypot(x - courtBulb.x, z - courtBulb.z)); // clear the coarse terrain mesh on the climb
 
     const culHalfWidth = (s) => {
       if (s <= -R) return 0.0;
       if (s <= sTan) return Math.sqrt(Math.max(0, R * R - s * s));
       if (s <= sF) return tF - Math.sqrt(Math.max(0, rF * rF - (s - sF) * (s - sF)));
-      return W;
+      const flare = Math.min(rJ, s - (stemLen - rJ));
+      return flare > 0 ? W + rJ - Math.sqrt(rJ * rJ - flare * flare) : W;
     };
 
     // Sample s densely around the curved cul-de-sac head (-R..sF) and evenly along the stem (sF..stemLen)
@@ -401,10 +402,10 @@ export function buildSiteAndGarden(textures, lighting) {
     for (let i = 1; i <= transSteps; i++) {
       sSamples.push((i / transSteps) * sF);
     }
-    for (let s = sF + 1.5; s <= stemLen; s += 1.5) {
+    for (let s = sF + 1; s < stemLen; s += s > stemLen - rJ - 1 ? 0.3 : 1) {
       sSamples.push(s);
     }
-    if (sSamples[sSamples.length - 1] < stemLen) sSamples.push(stemLen);
+    sSamples.push(stemLen, stemLen + 1.5); // tuck under Tennyson Drive
 
     // Build single terrain-conforming asphalt mesh for the entire cul-de-sac + stem
     {
@@ -416,7 +417,7 @@ export function buildSiteAndGarden(textures, lighting) {
         for (let c = 0; c <= cols; c++) {
           const f = (c / cols) * 2 - 1;
           const [wx, wz] = toWorld(s, hw * f);
-          const wy = terrainHeight(wx, wz) + 0.09;
+          const wy = streetY(wx, wz) + 0.09;
           positions.push(wx, wy, wz);
           uvs.push(wx * 0.14, wz * 0.14);
         }
@@ -445,6 +446,7 @@ export function buildSiteAndGarden(textures, lighting) {
 
     // Continuous concrete kerb & gutter wrapping the stem and cul-de-sac turning bulb
     {
+      const clear = ([x, z]) => distanceTo(tennyson, x, z) > tennyson.half + 0.1;
       const kerbLoop = [];
       for (let i = sSamples.length - 1; i >= 1; i--) {
         const s = sSamples[i];
@@ -455,7 +457,25 @@ export function buildSiteAndGarden(textures, lighting) {
         const s = sSamples[i];
         kerbLoop.push(toWorld(s, culHalfWidth(s) + 0.22));
       }
-      addConformingStrip(kerbLoop, 0.24, matFootpath, 0.115, 0.45);
+      addConformingStrip(kerbLoop.filter(clear), 0.24, matFootpath, 0.115, 0.45, streetY);
+    }
+
+    // Tennyson Drive, kerbed both sides and open at the court.
+    {
+      const line = (t) => tennyson.route.map(p => streetPoint(tennyson, p[2], t));
+      addConformingStrip(line(0), tennyson.half, matAsphalt, 0.095, 0.14, streetY).name = 'Tennyson_Drive';
+      const mouth = toWorld(stemLen, 0);
+      const toBulb = t => { const [x, z] = streetPoint(tennyson, tennyson.length / 2, t); return Math.hypot(x - courtBulb.x, z - courtBulb.z); };
+      const courtSide = toBulb(5) < toBulb(-5) ? 1 : -1;
+      for (const side of [-1, 1]) {
+        let run = [];
+        const flush = () => { if (run.length > 1) addConformingStrip(run, 0.24, matFootpath, 0.115, 0.45, streetY); run = []; };
+        for (const p of line(side * (tennyson.half + 0.22))) {
+          if (side === courtSide && Math.hypot(p[0] - mouth[0], p[1] - mouth[1]) < W + rJ - 1) flush();
+          else run.push(p);
+        }
+        flush();
+      }
     }
 
     // Datum Drain Pit (RL 87.47) in the kerb/verge right beside the existing crossover (PD26221-01)
