@@ -29,6 +29,7 @@ export function buildSiteAndGarden(textures, lighting) {
   const rng = seededRand(2026);
 
   const matTerrain = new THREE.MeshStandardMaterial({
+    name: 'terrain',
     map: textures.terrainSplat.map,
     bumpMap: textures.terrainSplat.bumpMap,
     bumpScale: 0.05,

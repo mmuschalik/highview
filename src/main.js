@@ -694,6 +694,7 @@ const clock = new THREE.Clock();
 let lastMinute = -1;
 function animate() {
   requestAnimationFrame(animate);
+  if (renderer.xr.isPresenting) return; // the headset has its own loop in vr.js
   const minute = Math.floor(Date.now() / 60000);
   if (minute !== lastMinute) {
     lastMinute = minute;
@@ -721,3 +722,32 @@ function animate() {
 }
 
 animate();
+
+// Headsets only: the button and its code are never added on an ordinary desktop browser.
+navigator.xr?.isSessionSupported('immersive-vr').then(async (supported) => {
+  if (!supported) return;
+  const { addVR } = await import('./vr.js');
+  const button = document.createElement('button');
+  button.id = 'btn-vr';
+  button.textContent = 'Enter VR';
+  btnWalkIn.after(button);
+  const activeMood = () => document.querySelector('[data-mood].active')?.dataset.mood ?? 'golden';
+  let before;
+  addVR({
+    renderer, scene, landscape, lighting, button,
+    floorY: walkFloorY,
+    getMood: activeMood,
+    setMood: (mood) => document.querySelector(`[data-mood="${mood}"]`).click(),
+    prepare: () => {
+      if (walkInMode) btnWalkIn.click();
+      before = [structureOnly, frameView, roofHidden, skirtOpen, labelsVisible];
+      structureOnly = frameView = roofHidden = skirtOpen = labelsVisible = false;
+      updateEngineeringUI();
+      house.userData.setDoorsOpen(true);
+    },
+    restore: () => {
+      [structureOnly, frameView, roofHidden, skirtOpen, labelsVisible] = before;
+      updateEngineeringUI();
+    },
+  });
+}).catch((error) => console.warn('VR check failed:', error));
