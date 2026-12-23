@@ -831,17 +831,6 @@ export function buildHouse(textures, lighting) {
     entrySlab.receiveShadow = true;
     group.add(entrySlab);
 
-    // Entry porch soffit recessed matte-black downlight bezel + warm LED puck under main roof soffit
-    {
-      const porchY = mainRoofY(-7.15) - 0.10;
-      const porchBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.018, 18), matFrame);
-      porchBezel.position.set(14.41, porchY + 0.006, -7.15);
-      roofGroup.add(porchBezel);
-      const porchLed = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.012, 16), matWarmLED);
-      porchLed.position.set(14.41, porchY, -7.15);
-      roofGroup.add(porchLed);
-    }
-
     // Reusable Up/Down Cylindrical Architectural Pillar Light helper
     // (Matte-black wall plate + stand-off + Ø72mm x 240mm cylinder + top/bottom warm LED lenses + warm wall-wash)
     {

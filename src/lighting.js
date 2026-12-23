@@ -70,7 +70,6 @@ export function setupLighting(scene, renderer) {
 
   // 0xffc58f approximates real 2700K lamps; deeper ambers turn whole rooms orange at dusk.
   // Rich 2700K warm interior & architectural accent lighting (warm glow visible in every window!)
-  addWarmLight([14.41, 3.95, -7.15], 2.18, 7.2, 0xffc58f); // Entry porch soffit warm amber downlight
   addWarmLight([17.3, 2.25, -2.2], 3.74, 10.5, 0xffc58f);  // Dining interior warm golden glow
   addWarmLight([17.5, 2.30, -4.8], 3.26, 10.0, 0xffc58f);  // Living interior warm golden glow
   addWarmLight([14.8, 2.15, -1.8], 2.45, 8.5, 0xffc58f);   // Kitchen interior glow

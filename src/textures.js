@@ -148,7 +148,7 @@ function createFeatheryGrassTexture(seed) {
 
 /**
  * Generates a unified 2048x2048 world-space terrain albedo + bump map covering [-40..60, -44..46]
- * painting dry golden-olive Tasmanian pasture, distinct winding ochre-grey crushed-granite gravel paths,
+ * painting dry golden-olive Tasmanian pasture, natural lawn,
  * firepit courtyard, and rich dark espresso eucalyptus bark mulch beds with ZERO z-fighting!
  */
 export function createTerrainSplatTextures() {
@@ -198,8 +198,7 @@ export function createTerrainSplatTextures() {
   };
 
   // 2. Dark Eucalyptus Bark Mulch Base inside the fenced lot (then carved cleanly by lush green lawn,
-  //    low-maintenance SW side crushed-stone utility strip, and cool silver-grey paths so mulch ONLY remains
-  //    in the slim planted native garden beds!)
+  //    so mulch remains around the house, along the path and in the planted beds.)
   const lotInterior = lotBoundary;
 
   // Fill lot interior with natural weathered eucalyptus bark mulch first (for slim perimeter native beds)
@@ -217,28 +216,15 @@ export function createTerrainSplatTextures() {
   }
   ctx.restore();
 
-  // 3. Carve crisp, winding cool light silver-grey Crushed-Granite Paths, Firepit Nook & Natural Green Lawn!
-  //    (Inspired by hero-v1.webp & Nativegardenwithwindingpat.jpg)
-  const drawGravelPath = (pts, widthMeters) => {
+  // 3. Lawn, mulched garden beds and the mulched stepping-stone path.
+  const drawMulchPath = (pts, widthMeters) => {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const pxW = (widthMeters / XSpan) * W;
 
-    // Subtle dark corten/shadow border edge
-    ctx.strokeStyle = '#817768';
-    ctx.lineWidth = pxW + 4;
-    ctx.beginPath();
-    ctx.moveTo(toU(pts[0][0]), toV(pts[0][1]));
-    for (let i = 1; i < pts.length - 1; i++) {
-      ctx.quadraticCurveTo(toU(pts[i][0]), toV(pts[i][1]),
-        toU((pts[i][0] + pts[i+1][0]) / 2), toV((pts[i][1] + pts[i+1][1]) / 2));
-    }
-    ctx.lineTo(toU(pts[pts.length-1][0]), toV(pts[pts.length-1][1]));
-    ctx.stroke();
-
-    // Light cool silver-grey crushed gravel base (matches Besser blocks & Corten steps!)
-    ctx.strokeStyle = '#c8c6be';
+    // Bark mulch between and beside the stepping stones
+    ctx.strokeStyle = '#49392a';
     ctx.lineWidth = pxW;
     ctx.beginPath();
     ctx.moveTo(toU(pts[0][0]), toV(pts[0][1]));
@@ -272,21 +258,6 @@ export function createTerrainSplatTextures() {
     ctx.restore();
   }
 
-  // Crushed Tasmanian dolerite / silver-grey gravel apron around the house walls (clean drainage & termite clearance)
-  ctx.save();
-  tracePoly(ctx, lotInterior);
-  ctx.clip();
-  tracePoly(ctx, houseBed);
-  ctx.clip();
-  ctx.fillStyle = '#9e9b93';
-  ctx.fillRect(0, 0, W, H);
-  const doleriteCols = ['#8a877f', '#aba8a0', '#79766f', '#b8b5ad', '#939088'];
-  for (let i = 0; i < 14000; i++) {
-    ctx.fillStyle = doleriteCols[Math.floor(rng() * doleriteCols.length)];
-    ctx.fillRect(toU(-1 + rng() * 24), toV(-16 + rng() * 20), 2 + rng() * 2, 2);
-  }
-  ctx.restore();
-
   // Organic curved corner planting drifts (South & SW corners) with weathered eucalyptus mulch
   for (const drift of cornerDrifts) {
     ctx.save();
@@ -305,7 +276,7 @@ export function createTerrainSplatTextures() {
 
   // Restore the front's stone-and-native-plant character, with a curved edge
   // to the rear lawn instead of a uniform strip of grass against the fence.
-  for (const bedPoly of [frontGarden, drivewayFenceStrip, skirtPlantStrip, entryWallMulch]) {
+  for (const bedPoly of [houseBed, frontGarden, drivewayFenceStrip, skirtPlantStrip, entryWallMulch]) {
     ctx.save();
     tracePoly(ctx, lotInterior);
     ctx.clip();
@@ -315,7 +286,7 @@ export function createTerrainSplatTextures() {
     ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 16000; i++) {
       ctx.fillStyle = mulchCols[Math.floor(rng() * mulchCols.length)];
-      ctx.fillRect(toU(6 + rng() * 26), toV(-17 + rng() * 32), 2 + rng() * 3, 1 + rng() * 2);
+      ctx.fillRect(toU(-1 + rng() * 33), toV(-17 + rng() * 32), 2 + rng() * 3, 1 + rng() * 2);
     }
     ctx.restore();
   }
@@ -324,7 +295,7 @@ export function createTerrainSplatTextures() {
   ctx.save();
   tracePoly(ctx, lotInterior);
   ctx.clip();
-  drawGravelPath(gardenPath, 1.9);
+  drawMulchPath(gardenPath, 1.9);
 
   // Intimate, organic tucked-in firepit nook (small ~3.8m x 3.0m scalloped gravel pocket, zero helipad look!)
   {
@@ -341,32 +312,13 @@ export function createTerrainSplatTextures() {
       ctx.quadraticCurveTo(toU(curr[0]), toV(curr[1]), toU(mx), toV(my));
     }
     ctx.closePath();
-    ctx.fillStyle = '#c8c6be';
+    ctx.fillStyle = '#49392a';
     ctx.fill();
     ctx.restore();
     }
   }
 
-  ctx.restore(); // lot clip for gravel path and firepit
-
-  // Gritty crushed-granite stone speckle across the light-grey gravel zones
-  const gravelSpecks = ['#deddd7', '#b2b1aa', '#979690', '#e8e7e1', '#7f807b', '#c2c0b8'];
-  ctx.save();
-  const imgData = ctx.getImageData(0, 0, W, H);
-  const d = imgData.data;
-  for (let i = 0; i < 200000; i++) {
-    const px = Math.floor(toU(-6 + rng() * 34));
-    const py = Math.floor(toV(-17.5 + rng() * 29));
-    if (px < 0 || px >= W || py < 0 || py >= H) continue;
-    const idx = (py * W + px) * 4;
-    // Detect cool light-grey gravel pixels (R > 175 && G > 175 && B > 165)
-    if (d[idx] > 175 && d[idx + 1] > 175 && d[idx + 2] > 165) {
-      const col = gravelSpecks[Math.floor(rng() * gravelSpecks.length)];
-      ctx.fillStyle = col;
-      ctx.fillRect(px, py, 1.5 + rng() * 2.5, 1.5 + rng() * 2.5);
-    }
-  }
-  ctx.restore();
+  ctx.restore(); // lot clip for path and firepit
 
   // Fine bump map noise across the terrain
   for (let i = 0; i < 45000; i++) {

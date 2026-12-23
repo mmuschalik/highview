@@ -34,49 +34,46 @@ export function buildSiteAndGarden(textures, lighting) {
     bumpScale: 0.05,
     roughness: 0.96,
   });
-  // The painted ground map is ~5 cm per pixel. Add real-sized stones to the grey gravel areas and
-  // fine grain to lawn and mulch, fading out before they get too small to resolve.
+  // The painted ground map is ~5 cm per pixel. Add real-sized bark chips to the brown mulch areas and
+  // fine grain to the lawn, fading out before they get too small to resolve.
   matTerrain.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
-      vec2 stoneHash(vec2 p) {
+      vec2 chipHash(vec2 p) {
         vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973));
         q += dot(q, q.yzx + 33.33);
         return fract((q.xx + q.yz) * q.zy);
       }
-      // x: distance to the nearest stone edge, y: random shade of that stone
-      vec2 stones(vec2 p) {
-        vec2 cell = floor(p), f = fract(p);
-        float a = 8.0, b = 8.0, shade = 0.0;
+      // Loose chips, each a long sliver lying at its own angle. x: coverage, y: random shade
+      vec2 chips(vec2 p) {
+        vec2 cell = floor(p), f = fract(p), best = vec2(0.0);
+        float top = -1.0;
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-          vec2 g = vec2(i, j), h = stoneHash(cell + g);
-          float d = length(g + 0.15 + 0.7 * h - f);
-          if (d < a) { b = a; a = d; shade = h.x; } else b = min(b, d);
+          vec2 g = vec2(i, j), h = chipHash(cell + g), k = chipHash(cell + g + 71.7);
+          vec2 d = g + h - f;
+          float a = k.x * 6.2832, c = cos(a), s = sin(a);
+          d = abs(vec2(c * d.x + s * d.y, c * d.y - s * d.x));
+          float in_ = 1.0 - smoothstep(0.75, 1.0, max(d.x / (0.55 + 0.35 * h.y), d.y / (0.13 + 0.13 * k.y)));
+          if (in_ > 0.05 && k.y > top) { top = k.y; best = vec2(in_, h.x); }
         }
-        return vec2(b - a, shade);
+        return best;
       }`).replace('#include <map_fragment>', `#include <map_fragment>
       {
         vec2 ground = vMapUv * vec2(100.0, 90.0);
-        float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), lo = min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
-        float grey = (1.0 - smoothstep(0.16, 0.30, (hi - lo) / max(hi, 0.001))) * smoothstep(0.12, 0.22, hi);
         float px = length(fwidth(ground));
-        vec3 gravel = vec3(0.0);
-        if (grey > 0.01) {
-          // Farther off, clumps of stones stand in for single ones so it never reads as a flat slab.
-          float near = 1.0 - smoothstep(0.014, 0.05, px), mid = 1.0 - smoothstep(0.05, 0.13, px), wide = 1.0 - smoothstep(0.12, 0.35, px);
-          float shade = 0.80;
-          if (wide > 0.0 && near < 1.0) {
-            float clump = mid > 0.0 ? mix(0.5, stones(ground * 11.0).y, mid) : 0.5;
-            shade = 0.42 + 0.52 * clump + 0.24 * mix(0.5, stones(ground * 4.3 + 3.0).y, wide);
-          }
-          if (near > 0.0) {
-            vec2 s = stones(ground * 34.0), t = stones(ground * 61.0 + 7.0);
-            float big = smoothstep(0.02, 0.22, s.x) * (0.5 + 0.85 * s.y), small = smoothstep(0.02, 0.25, t.x) * (0.45 + 0.7 * t.y);
-            shade = mix(shade, max(big, small * 0.75), near);
-          }
-          gravel = vec3(0.41, 0.365, 0.30) * shade;
+        float hi = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b));
+        float mulch = smoothstep(1.10, 1.35, diffuseColor.r / max(diffuseColor.g, 0.001)) * (1.0 - smoothstep(0.13, 0.20, hi));
+        float near = 1.0 - smoothstep(0.012, 0.045, px);
+        float grain = mix(1.0, 0.72 + 0.56 * chipHash(floor(ground * vec2(260.0, 130.0))).x, 1.0 - smoothstep(0.003, 0.009, px));
+        vec3 lawn = diffuseColor.rgb * grain, bark = diffuseColor.rgb * 1.15;
+        if (mulch > 0.01 && near > 0.0) {
+          vec2 a = chips(ground * 17.0), b = chips(ground * 29.0 + 5.3), c = chips(ground * 43.0 + 11.9);
+          vec3 tone = vec3(0.022, 0.014, 0.009);
+          tone = mix(tone, mix(vec3(0.040, 0.025, 0.015), vec3(0.090, 0.055, 0.032), c.y), c.x);
+          tone = mix(tone, mix(vec3(0.045, 0.027, 0.016), vec3(0.125, 0.078, 0.045), b.y), b.x);
+          tone = mix(tone, mix(vec3(0.055, 0.032, 0.019), vec3(0.165, 0.108, 0.066), a.y * a.y), a.x);
+          bark = mix(bark, tone, near);
         }
-        float grain = mix(1.0, 0.72 + 0.56 * stoneHash(floor(ground * vec2(260.0, 130.0))).x, 1.0 - smoothstep(0.003, 0.009, px));
-        diffuseColor.rgb = mix(diffuseColor.rgb * grain, gravel, grey);
+        diffuseColor.rgb = mix(lawn, bark, mulch);
       }`);
   };
 
@@ -1253,7 +1250,7 @@ export function buildSiteAndGarden(textures, lighting) {
     }
   }
   // Front garden islands: airy grasses above low silver foliage and a few
-  // purple/gold accents. Leave open gravel between the groups and the rocks.
+  // purple/gold accents. Leave open mulch between the groups and the rocks.
   const frontIslands = [[26.3,-3.4],[26.0,-1.0],[25.0,1.0],[21.0,3.5],[17.4,6.5],[14.5,8.0],[23.0,-2.4]];
   frontIslands.forEach(([x,z], island) => {
     for (let j=0;j<13;j++) {
@@ -1267,6 +1264,20 @@ export function buildSiteAndGarden(textures, lighting) {
   scatterInstanced(featheryProto, matFeatheryGrass, plantDrifts[2]);
   scatterInstanced(shrubProto, matPurpleFlower, plantDrifts[3]);
   scatterInstanced(shrubProto, matGoldFlower, plantDrifts[4]);
+
+  // Low, loose planting through the mulch along the rear wall and around the deck boulders.
+  // Kept under window and subfloor-vent height, in uneven clusters, clear of the deck stairs and pits.
+  scatterFoundation(fescueProto, matPoaBlue, [
+    [0.5, 0.62, 0.62], [1.0, 0.80, 0.50], [3.7, 0.85, 0.66], [4.3, 0.70, 0.54], [4.9, 0.98, 0.60],
+    [8.1, 0.60, 0.55], [15.1, 3.12, 0.62], [17.6, 2.90, 0.58],
+  ]);
+  scatterFoundation(shrubProto, matCushionSilver, [
+    [1.6, 0.62, 0.52], [5.5, 0.80, 0.58], [7.3, 0.62, 0.50], [15.6, 3.10, 0.55],
+  ]);
+  scatterFoundation(shrubProto, matNativeSage, [
+    [2.5, 0.60, 0.56], [6.0, 0.62, 0.50], [8.7, 0.62, 0.46], [18.3, 2.78, 0.50],
+  ]);
+  scatterFoundation(bronzeProto, matLomandra, [[3.1, 0.65, 0.55], [6.6, 0.75, 0.58], [14.6, 3.10, 0.52]]);
 
   // Multi-stemmed Silvery Eucalyptus & Olive Trees
   const matBark = new THREE.MeshStandardMaterial({ color: 0x62574b, roughness: 0.92 });
