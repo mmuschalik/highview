@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LightProbeGenerator } from 'three/examples/jsm/lights/LightProbeGenerator.js';
+import { XRHandModelFactory } from 'three/examples/jsm/webxr/XRHandModelFactory.js';
 
 /**
  * Standalone VR walk-through (built for Quest 3 / 3S). Loaded only when the browser reports an immersive
@@ -24,6 +25,8 @@ const PLACES = [
   ['Garage', 3.2, -10.0, 6.4, -11.5],
   ['Street', 30.5, -11.5, 16.0, -5.0],
 ];
+
+const EYE_HEIGHT = 1.63; // a 175 cm person, whether the wearer is sitting or standing
 
 // Light grid: covers the house and lit garden at 25 cm.
 const GRID = { min: [-0.75, -2.5, -14.75], cell: 0.25, n: [108, 29, 100] };
@@ -290,26 +293,51 @@ function lightCrown() {
   return g;
 }
 
-function label(width, height, size) {
+// Floating button panel, worked by pointing and pinching (or pulling a trigger).
+const BUTTONS = [
+  ['left', '\u25C0  Turn left'], ['right', 'Turn right  \u25B6'], ['around', 'Turn around'], ['time', 'Time of day'],
+  ['previous', 'Previous place'], ['next', 'Next place'], ['height', 'Reset height'], ['exit', 'Leave VR'],
+];
+function menuPanel() {
+  const width = 1200, height = 430, top = 92, w = width / 4, h = (height - top) / 2;
   const c = document.createElement('canvas');
   c.width = width; c.height = height;
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size, size * height / width),
-    new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, fog: false }));
-  mesh.write = (lines) => {
+  map.anisotropy = 4;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66 * height / width),
+    new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, fog: false, depthTest: false }));
+  mesh.renderOrder = 20;
+  let title = '', hot = null;
+  const draw = () => {
     const g = c.getContext('2d');
     g.clearRect(0, 0, width, height);
-    g.fillStyle = 'rgba(22,24,27,0.88)';
-    g.beginPath(); g.roundRect(0, 0, width, height, 28); g.fill();
-    lines.forEach(([text, bold], i) => {
-      g.fillStyle = bold ? '#f0b27c' : '#eceae6';
-      g.font = `${bold ? 600 : 400} 34px system-ui, sans-serif`;
-      g.fillText(text, 32, 54 + i * 46);
+    g.fillStyle = 'rgba(22,24,27,0.90)';
+    g.beginPath(); g.roundRect(0, 0, width, height, 36); g.fill();
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#f0b27c';
+    g.font = '600 40px system-ui, sans-serif';
+    g.fillText(title, width / 2, 50);
+    g.font = '500 34px system-ui, sans-serif';
+    BUTTONS.forEach(([id, text], i) => {
+      const x = i % 4 * w, y = top + Math.floor(i / 4) * h;
+      g.fillStyle = id === hot ? '#d9853f' : id === 'exit' ? '#6b2f2a' : '#3a3e44';
+      g.beginPath(); g.roundRect(x + 12, y + 8, w - 24, h - 24, 22); g.fill();
+      g.fillStyle = '#ffffff';
+      g.fillText(text, x + w / 2, y + h / 2 - 4);
     });
     map.needsUpdate = true;
   };
-  return mesh;
+  return {
+    mesh,
+    setTitle: (text) => { title = text; draw(); },
+    highlight: (id) => { if (id !== hot) { hot = id; draw(); } },
+    at: (uv) => {
+      const y = (1 - uv.y) * height - top;
+      return y < 0 ? null : BUTTONS[Math.min(1, Math.floor(y / h)) * 4 + Math.min(3, Math.floor(uv.x * 4))][0];
+    },
+  };
 }
 
 export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, restore, setMood, getMood, button }) {
@@ -384,35 +412,94 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
     marker.visible = arc.visible = false;
     vr.add(marker, arc);
 
-    const help = label(560, 470, 0.2);
-    help.position.set(0, 0.1, -0.05);
-    help.rotation.x = -0.6;
+    const menu = menuPanel();
+    rig.add(menu.mesh);
+    const handModels = new XRHandModelFactory();
     const hands = [0, 1].map((i) => {
-      const ray = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i);
+      const ray = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), hand = renderer.xr.getHand(i);
       const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.016, 0.08, 4, 10).rotateX(Math.PI / 2 - 0.5), new THREE.MeshBasicMaterial({ color: 0x3a3d42 }));
       grip.add(body);
-      rig.add(ray, grip);
+      hand.add(handModels.createHandModel(hand, 'spheres'));
+      rig.add(ray, grip, hand);
       ray.addEventListener('connected', (e) => {
         ray.userData.source = e.data;
         body.visible = !e.data.hand;
-        if (e.data.handedness === 'left') grip.add(help);
+        // Aim with the right hand until the left one is used.
+        if (!pointer?.userData.source || e.data.handedness === 'right') pointer = ray;
       });
-      ray.addEventListener('disconnected', () => { ray.userData.source = null; if (aiming === ray) aim(null); });
-      ray.addEventListener('selectstart', () => aim(ray));
-      ray.addEventListener('selectend', () => { if (aiming === ray) { if (landing) moveTo(landing.x, landing.z); aim(null); } });
+      ray.addEventListener('disconnected', () => {
+        ray.userData.source = null;
+        if (aiming === ray) aiming = null;
+        if (pointer === ray) pointer = hands.find(other => other.userData.source) ?? null;
+      });
+      ray.addEventListener('selectstart', () => {
+        pointer = ray;
+        const button = pointAt(ray);
+        if (button) { aiming = null; press(button); } else if (button === undefined) aiming = ray;
+      });
+      ray.addEventListener('selectend', () => {
+        if (aiming === ray && landing) moveTo(landing.x, landing.z);
+        aiming = null;
+      });
       return ray;
     });
 
-    let aiming = null, landing = null, place = 0, turned = false, floor = 0;
+    let pointer = null, aiming = null, landing = null, place = 0, turned = false, floor = 0;
+    let lift = 0, menuYaw = 0, chasing = false, age = 0;
+    const raycaster = new THREE.Raycaster();
+    let menuHit = null;
     const head = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion();
     const pressed = new Map();
-    function aim(ray) { aiming = ray; landing = null; marker.visible = arc.visible = false; }
+    // Button under the ray; null on the panel but between buttons; undefined when it misses the panel.
+    function pointAt(ray) {
+      menuHit = null;
+      if (!menu.mesh.visible) return undefined;
+      ray.updateWorldMatrix(true, false);
+      menu.mesh.updateWorldMatrix(true, false);
+      raycaster.setFromXRController(ray);
+      menuHit = raycaster.intersectObject(menu.mesh, false)[0] ?? null;
+      return menuHit ? menu.at(menuHit.uv) : undefined;
+    }
+    function press(id) {
+      if (id === 'left') turn(Math.PI / 6);
+      if (id === 'right') turn(-Math.PI / 6);
+      if (id === 'around') turn(Math.PI);
+      if (id === 'previous') goTo(place - 1);
+      if (id === 'next') goTo(place + 1);
+      if (id === 'time') nextTime();
+      if (id === 'height') setHeight();
+      if (id === 'exit') session?.end();
+    }
+    function nextTime() {
+      setMood(MOODS[(MOODS.findIndex(m => m[0] === getMood()) + 1) % MOODS.length][0]);
+      refresh();
+      describe();
+    }
+    // Raise or lower the wearer so their eyes sit at standing height from however they are now.
+    function setHeight() {
+      lift = EYE_HEIGHT - camera.position.y;
+      rig.position.y = floor + lift;
+    }
+    // Keep the panel low in front, swinging round only when the wearer has clearly turned away.
+    function placeMenu(dt, snap = false) {
+      a.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      if (Math.hypot(a.x, a.z) > 0.35) {
+        const off = Math.atan2(Math.sin(Math.atan2(-a.x, -a.z) - menuYaw), Math.cos(Math.atan2(-a.x, -a.z) - menuYaw));
+        if (Math.abs(off) > 0.8) chasing = true;
+        if (chasing) menuYaw += off * (snap ? 1 : Math.min(1, dt * 5));
+        if (Math.abs(off) < 0.06) chasing = false;
+      }
+      b.set(0, -0.48, -0.8).applyAxisAngle(THREE.Object3D.DEFAULT_UP, menuYaw).add(camera.position);
+      menu.mesh.position.lerp(b, snap ? 1 : Math.min(1, dt * 6));
+      menu.mesh.rotation.set(-0.52, menuYaw, 0, 'YXZ');
+    }
 
     function moveTo(x, z) {
       camera.getWorldPosition(head);
       rig.position.x += x - head.x;
       rig.position.z += z - head.z;
-      rig.position.y = floor = floorY(x, z);
+      floor = floorY(x, z);
+      rig.position.y = floor + lift;
     }
     function turn(angle) {
       camera.getWorldPosition(head);
@@ -426,15 +513,18 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
       camera.getWorldDirection(a);
       turn(Math.atan2(-(lx - x), -(lz - z)) - Math.atan2(-a.x, -a.z));
       moveTo(x, z);
+      setHeight();
       describe();
     }
     function describe() {
       const mood = MOODS.find(m => m[0] === getMood())?.[1] ?? '';
-      help.write([[`${PLACES[place][0]} · ${mood}`, true], ['Trigger: point, release to jump'], ['Left stick: walk'], ['Right stick: turn'],
-        ['B: next place'], ['Y: previous place'], ['A: change time of day'], ['X: hide this card'], ['Squeeze both grips: leave VR']]);
+      menu.setTitle(`${PLACES[place][0]}  \u00B7  ${mood}`);
     }
 
     function tick(dt) {
+      // Tracking can take a moment to settle after the session opens.
+      if (age < 1 && (age += dt) >= 1) { setHeight(); placeMenu(dt, true); }
+      placeMenu(dt);
       camera.getWorldPosition(head);
       for (const ray of hands) {
         const { gamepad, handedness } = ray.userData.source ?? {};
@@ -457,11 +547,9 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
         const low = hit(4), high = hit(5);
         hit(1);
         if (handedness === 'right' && low) {
-          setMood(MOODS[(MOODS.findIndex(m => m[0] === getMood()) + 1) % MOODS.length][0]);
-          refresh();
-          describe();
+          nextTime();
         }
-        if (handedness === 'left' && low) help.visible = !help.visible;
+        if (handedness === 'left' && low) menu.mesh.visible = !menu.mesh.visible;
         if (high) goTo(place + (handedness === 'right' ? 1 : -1));
       }
       if (pressed.get('left1') && pressed.get('right1')) session?.end();
@@ -469,14 +557,24 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
       // Stand on whatever floor is underfoot: rooms, stairs, deck or garden.
       camera.getWorldPosition(head);
       floor = floorY(head.x, head.z);
-      rig.position.y += (floor - rig.position.y) * Math.min(1, dt * 10);
+      rig.position.y += (floor + lift - rig.position.y) * Math.min(1, dt * 10);
 
-      if (aiming) {
-        aiming.getWorldPosition(a);
-        b.set(0, 0, -1).applyQuaternion(aiming.getWorldQuaternion(q)).multiplyScalar(6.5);
-        const points = arc.geometry.attributes.position;
-        let count = 0;
-        landing = null;
+      // The aiming line is always on. On the menu it runs straight to the button; elsewhere it arcs to the floor.
+      arc.visible = marker.visible = false;
+      landing = null;
+      const ray = aiming ?? pointer;
+      if (!ray?.userData.source || !ray.visible) { menu.highlight(null); return; }
+      const points = arc.geometry.attributes.position;
+      let count = 0;
+      const button = aiming ? undefined : pointAt(ray);
+      menu.highlight(button ?? null);
+      ray.getWorldPosition(a);
+      if (button !== undefined) {
+        points.setXYZ(0, a.x, a.y, a.z);
+        points.setXYZ(1, menuHit.point.x, menuHit.point.y, menuHit.point.z);
+        count = 2;
+      } else {
+        b.set(0, 0, -1).applyQuaternion(ray.getWorldQuaternion(q)).multiplyScalar(6.5);
         for (; count < points.count; count++) {
           points.setXYZ(count, a.x, a.y, a.z);
           if (a.x < -38 || a.x > 58 || a.z < -42 || a.z > 44) break;
@@ -485,13 +583,17 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
           b.y -= 9.8 / 30;
           a.addScaledVector(b, 1 / 30);
         }
-        points.needsUpdate = true;
-        arc.geometry.setDrawRange(0, count);
-        arc.visible = true;
-        marker.visible = !!landing;
+        if (!landing) return;
       }
+      points.needsUpdate = true;
+      arc.geometry.setDrawRange(0, count);
+      arc.visible = true;
+      marker.visible = !!landing;
+      marker.scale.setScalar(aiming ? 1.25 : 1);
+      marker.material.opacity = aiming ? 1 : 0.55;
     }
-    return { scene: vr, camera, rig, refresh, tick, goTo, describe };
+    function begin() { age = 0; goTo(0); placeMenu(0, true); }
+    return { scene: vr, camera, rig, refresh, tick, goTo, begin, menu, get lift() { return lift; } };
   }
 
   async function enter() {
@@ -538,7 +640,7 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
         // The first frame supplies the head position; start outside the front door after that.
         if (placed) world.tick(dt);
         renderer.render(world.scene, world.camera);
-        if (!placed) { placed = true; world.goTo(0); }
+        if (!placed) { placed = true; world.begin(); }
       });
     } catch (error) {
       console.error('VR stopped:', error);
