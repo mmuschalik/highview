@@ -327,20 +327,17 @@ function lightCrown() {
   return g;
 }
 
-// Floating button panel, worked by pointing and pinching (or pulling a trigger).
-const BUTTONS = [
-  ['left', '\u25C0  Turn left'], ['right', 'Turn right  \u25B6'], ['around', 'Turn around'], ['time', 'Time of day'],
-  ['previous', 'Previous place'], ['next', 'Next place'], ['height', 'Reset height'], ['exit', 'Leave VR'],
-];
+// Small button panel, worked by pointing and pinching (or pulling a trigger). Turning and moving are done by hand.
+const BUTTONS = [['previous', '\u25C0  Previous'], ['next', 'Next place  \u25B6'], ['time', 'Time of day'], ['exit', 'Leave VR']];
 function menuPanel() {
-  const width = 1200, height = 490, top = 92, w = width / 4, h = 169;
+  const width = 640, height = 316, top = 76, w = width / 2, h = 114;
   const c = document.createElement('canvas');
   c.width = width; c.height = height;
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.66 * height / width),
-    new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, fog: false, depthTest: false }));
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.3 * height / width),
+    new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.7, toneMapped: false, fog: false, depthTest: false }));
   mesh.renderOrder = 20;
   let title = '', hot = null;
   const draw = () => {
@@ -351,28 +348,25 @@ function menuPanel() {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillStyle = '#f0b27c';
-    g.font = '600 40px system-ui, sans-serif';
-    g.fillText(title, width / 2, 50);
-    g.font = '400 28px system-ui, sans-serif';
-    g.fillStyle = '#c9c6c0';
-    g.fillText('Right hand: pinch to jump   \u00B7   Left hand: pinch and drag to turn or move', width / 2, height - 30);
+    g.font = '600 36px system-ui, sans-serif';
+    g.fillText(title, width / 2, 44);
     g.font = '500 34px system-ui, sans-serif';
     BUTTONS.forEach(([id, text], i) => {
-      const x = i % 4 * w, y = top + Math.floor(i / 4) * h;
+      const x = i % 2 * w, y = top + Math.floor(i / 2) * h;
       g.fillStyle = id === hot ? '#d9853f' : id === 'exit' ? '#6b2f2a' : '#3a3e44';
-      g.beginPath(); g.roundRect(x + 12, y + 8, w - 24, h - 24, 22); g.fill();
+      g.beginPath(); g.roundRect(x + 10, y + 5, w - 20, h - 14, 20); g.fill();
       g.fillStyle = '#ffffff';
-      g.fillText(text, x + w / 2, y + h / 2 - 4);
+      g.fillText(text, x + w / 2, y + h / 2 - 2);
     });
     map.needsUpdate = true;
   };
   return {
     mesh,
     setTitle: (text) => { title = text; draw(); },
-    highlight: (id) => { if (id !== hot) { hot = id; draw(); } },
+    highlight: (id) => { if (id !== hot) { hot = id; mesh.material.opacity = id ? 1 : 0.7; draw(); } },
     at: (uv) => {
       const y = (1 - uv.y) * height - top;
-      return y < 0 || y >= h * 2 ? null : BUTTONS[Math.min(1, Math.floor(y / h)) * 4 + Math.min(3, Math.floor(uv.x * 4))][0];
+      return y < 0 || y >= h * 2 ? null : BUTTONS[Math.min(1, Math.floor(y / h)) * 2 + Math.min(1, Math.floor(uv.x * 2))][0];
     },
   };
 }
@@ -520,13 +514,9 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
       return menuHit ? menu.at(menuHit.uv) : undefined;
     }
     function press(id) {
-      if (id === 'left') turn(Math.PI / 6);
-      if (id === 'right') turn(-Math.PI / 6);
-      if (id === 'around') turn(Math.PI);
       if (id === 'previous') goTo(place - 1);
       if (id === 'next') goTo(place + 1);
       if (id === 'time') nextTime();
-      if (id === 'height') setHeight();
       if (id === 'exit') session?.end();
     }
     function nextTime() {
@@ -539,7 +529,7 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
       lift = EYE_HEIGHT - camera.position.y;
       rig.position.y = floor + lift;
     }
-    // Keep the panel low in front, swinging round only when the wearer has clearly turned away.
+    // Keep the panel up in the left corner of view, clear of the floor, swinging round only when the wearer has clearly turned away.
     function placeMenu(dt, snap = false) {
       a.set(0, 0, -1).applyQuaternion(camera.quaternion);
       if (Math.hypot(a.x, a.z) > 0.35) {
@@ -548,9 +538,9 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
         if (chasing) menuYaw += off * (snap ? 1 : Math.min(1, dt * 5));
         if (Math.abs(off) < 0.06) chasing = false;
       }
-      b.set(0, -0.48, -0.8).applyAxisAngle(THREE.Object3D.DEFAULT_UP, menuYaw).add(camera.position);
+      b.set(-0.42, 0.3, -0.85).applyAxisAngle(THREE.Object3D.DEFAULT_UP, menuYaw).add(camera.position);
       menu.mesh.position.lerp(b, snap ? 1 : Math.min(1, dt * 6));
-      menu.mesh.rotation.set(-0.52, menuYaw, 0, 'YXZ');
+      menu.mesh.rotation.set(0.31, menuYaw + 0.46, 0, 'YXZ');
     }
 
     function moveTo(x, z) {
