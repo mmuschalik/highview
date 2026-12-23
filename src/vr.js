@@ -28,6 +28,9 @@ const PLACES = [
 
 const EYE_HEIGHT = 1.63; // a 175 cm person, whether the wearer is sitting or standing
 
+const REACH = 15; // furthest jump, metres
+const TURN_PER_METRE = 5, MOVE_PER_METRE = 4; // left-hand drag: 30 cm sideways turns ~85 degrees, 25 cm pull moves 1 m
+
 // Light grid: covers the house and lit garden at 25 cm.
 const GRID = { min: [-0.75, -2.5, -14.75], cell: 0.25, n: [108, 29, 100] };
 
@@ -107,6 +110,36 @@ function groundDetail() {
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 4;
   return t;
+}
+
+// Floor-plan map of what stands at chest height indoors, so a jump stops at walls. Glass is left out,
+// and doors are open in VR, so doorways and the deck slider stay clear.
+function wallMap() {
+  const x0 = -0.6, z0 = -14.8, cell = 0.1, nx = 214, nz = 156, height = 1.2, grid = new Uint8Array(nx * nz);
+  const cellAt = (x, z) => {
+    const i = Math.floor((x - x0) / cell), k = Math.floor((z - z0) / cell);
+    return i < 0 || k < 0 || i >= nx || k >= nz ? -1 : k * nx + i;
+  };
+  return {
+    add(position, index) {
+      for (let t = 0; t < index.length; t += 3) {
+        const cross = [];
+        for (let e = 0; e < 3; e++) {
+          const a = index[t + e] * 3, b = index[t + (e + 1) % 3] * 3, ya = position[a + 1] - height, yb = position[b + 1] - height;
+          if (ya < 0 === yb < 0) continue;
+          const f = ya / (ya - yb);
+          cross.push(position[a] + (position[b] - position[a]) * f, position[a + 2] + (position[b + 2] - position[a + 2]) * f);
+        }
+        if (cross.length < 4) continue;
+        const [ax, az, bx, bz] = cross, steps = Math.ceil(Math.hypot(bx - ax, bz - az) / (cell / 2)) || 1;
+        for (let n = 0; n <= steps; n++) {
+          const at = cellAt(ax + (bx - ax) * n / steps, az + (bz - az) * n / steps);
+          if (at >= 0) grid[at] = 1;
+        }
+      }
+    },
+    blocked: (x, z) => { const at = cellAt(x, z); return at >= 0 && grid[at] === 1; },
+  };
 }
 
 function shown(o) {
@@ -247,8 +280,9 @@ function mergeModel(source, landscape, grid) {
     }
   });
 
-  const group = new THREE.Group();
-  for (const b of buckets.values()) {
+  const group = new THREE.Group(), walls = wallMap();
+  for (const [key, b] of buckets) {
+    if (!key.startsWith('site') && !b.material.transparent) walls.add(b.position, b.index);
     const g = new THREE.BufferGeometry();
     for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) {
       if (b[name]?.length) g.setAttribute(name, new THREE.Float32BufferAttribute(b[name], size));
@@ -278,7 +312,7 @@ function mergeModel(source, landscape, grid) {
     } else copy = new THREE.Mesh(o.geometry, land);
     group.add(copy);
   }
-  return { group, synced, uniforms };
+  return { group, synced, uniforms, walls };
 }
 
 function lightCrown() {
@@ -299,7 +333,7 @@ const BUTTONS = [
   ['previous', 'Previous place'], ['next', 'Next place'], ['height', 'Reset height'], ['exit', 'Leave VR'],
 ];
 function menuPanel() {
-  const width = 1200, height = 430, top = 92, w = width / 4, h = (height - top) / 2;
+  const width = 1200, height = 490, top = 92, w = width / 4, h = 169;
   const c = document.createElement('canvas');
   c.width = width; c.height = height;
   const map = new THREE.CanvasTexture(c);
@@ -319,6 +353,9 @@ function menuPanel() {
     g.fillStyle = '#f0b27c';
     g.font = '600 40px system-ui, sans-serif';
     g.fillText(title, width / 2, 50);
+    g.font = '400 28px system-ui, sans-serif';
+    g.fillStyle = '#c9c6c0';
+    g.fillText('Right hand: pinch to jump   \u00B7   Left hand: pinch and drag to turn or move', width / 2, height - 30);
     g.font = '500 34px system-ui, sans-serif';
     BUTTONS.forEach(([id, text], i) => {
       const x = i % 4 * w, y = top + Math.floor(i / 4) * h;
@@ -335,7 +372,7 @@ function menuPanel() {
     highlight: (id) => { if (id !== hot) { hot = id; draw(); } },
     at: (uv) => {
       const y = (1 - uv.y) * height - top;
-      return y < 0 ? null : BUTTONS[Math.min(1, Math.floor(y / h)) * 4 + Math.min(3, Math.floor(uv.x * 4))][0];
+      return y < 0 || y >= h * 2 ? null : BUTTONS[Math.min(1, Math.floor(y / h)) * 4 + Math.min(3, Math.floor(uv.x * 4))][0];
     },
   };
 }
@@ -424,21 +461,25 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
       ray.addEventListener('connected', (e) => {
         ray.userData.source = e.data;
         body.visible = !e.data.hand;
-        // Aim with the right hand until the left one is used.
-        if (!pointer?.userData.source || e.data.handedness === 'right') pointer = ray;
+        if (e.data.handedness === 'right') pointer = ray;
       });
       ray.addEventListener('disconnected', () => {
         ray.userData.source = null;
         if (aiming === ray) aiming = null;
-        if (pointer === ray) pointer = hands.find(other => other.userData.source) ?? null;
+        if (pointer === ray) pointer = null;
+        if (drag?.ray === ray) drag = null;
       });
       ray.addEventListener('selectstart', () => {
-        pointer = ray;
         const button = pointAt(ray);
-        if (button) { aiming = null; press(button); } else if (button === undefined) aiming = ray;
+        if (button) press(button);
+        else if (button === null) return;
+        else if (ray.userData.source?.handedness === 'left') drag = { ray, hand, grip, last: null, x: 0, z: 0, mode: null };
+        else aiming = ray;
       });
       ray.addEventListener('selectend', () => {
-        if (aiming === ray && landing) moveTo(landing.x, landing.z);
+        if (drag?.ray === ray) drag = null;
+        if (aiming !== ray) return;
+        if (landing) moveTo(landing.x, landing.z);
         aiming = null;
       });
       return ray;
@@ -447,9 +488,27 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
     let pointer = null, aiming = null, landing = null, place = 0, turned = false, floor = 0;
     let lift = 0, menuYaw = 0, chasing = false, age = 0;
     const raycaster = new THREE.Raycaster();
-    let menuHit = null;
+    let menuHit = null, drag = null, reach = 0;
     const head = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion();
     const pressed = new Map();
+    // Left hand: grab the world. Sideways turns, pulling or pushing moves; whichever starts first wins.
+    function dragWorld() {
+      const at = drag.ray.userData.source?.hand ? drag.hand.joints?.wrist : drag.grip;
+      if (!at?.visible) return;
+      if (!drag.last) { drag.last = at.position.clone(); return; }
+      const dx = at.position.x - drag.last.x, dz = at.position.z - drag.last.z;
+      drag.last.copy(at.position);
+      // Measured against where the wearer is facing.
+      a.set(0, 0, -1).applyQuaternion(camera.quaternion).setY(0).normalize();
+      const side = dx * -a.z + dz * a.x, ahead = dx * a.x + dz * a.z;
+      drag.x += side; drag.z += ahead;
+      if (!drag.mode && Math.hypot(drag.x, drag.z) > 0.025) drag.mode = Math.abs(drag.x) >= Math.abs(drag.z) ? 'turn' : 'move';
+      if (drag.mode === 'turn') turn(side * TURN_PER_METRE); // the room follows the hand
+      if (drag.mode === 'move') {
+        camera.getWorldDirection(a).setY(0).normalize();
+        rig.position.addScaledVector(a, -ahead * MOVE_PER_METRE);
+      }
+    }
     // Button under the ray; null on the panel but between buttons; undefined when it misses the panel.
     function pointAt(ray) {
       menuHit = null;
@@ -554,46 +613,61 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
       }
       if (pressed.get('left1') && pressed.get('right1')) session?.end();
 
+      if (drag) dragWorld();
+
       // Stand on whatever floor is underfoot: rooms, stairs, deck or garden.
       camera.getWorldPosition(head);
       floor = floorY(head.x, head.z);
       rig.position.y += (floor + lift - rig.position.y) * Math.min(1, dt * 10);
 
-      // The aiming line is always on. On the menu it runs straight to the button; elsewhere it arcs to the floor.
+      // The right hand's line is always on: straight to a menu button, otherwise curving to the floor it points at.
       arc.visible = marker.visible = false;
       landing = null;
-      const ray = aiming ?? pointer;
-      if (!ray?.userData.source || !ray.visible) { menu.highlight(null); return; }
+      const left = drag ? undefined : hands.find(h => h.userData.source?.handedness === 'left' && h.visible);
+      const leftButton = left && pointAt(left);
+      const ray = pointer;
+      const button = ray?.userData.source && ray.visible && !aiming ? pointAt(ray) : undefined;
+      menu.highlight(button ?? leftButton ?? null);
+      if (!ray?.userData.source || !ray.visible) return;
       const points = arc.geometry.attributes.position;
-      let count = 0;
-      const button = aiming ? undefined : pointAt(ray);
-      menu.highlight(button ?? null);
       ray.getWorldPosition(a);
       if (button !== undefined) {
         points.setXYZ(0, a.x, a.y, a.z);
         points.setXYZ(1, menuHit.point.x, menuHit.point.y, menuHit.point.z);
-        count = 2;
-      } else {
-        b.set(0, 0, -1).applyQuaternion(ray.getWorldQuaternion(q)).multiplyScalar(6.5);
-        for (; count < points.count; count++) {
-          points.setXYZ(count, a.x, a.y, a.z);
-          if (a.x < -38 || a.x > 58 || a.z < -42 || a.z > 44) break;
-          const y = floorY(a.x, a.z);
-          if (a.y <= y) { landing = { x: a.x, z: a.z }; marker.position.set(a.x, y + 0.03, a.z); points.setY(count, y); count++; break; }
-          b.y -= 9.8 / 30;
-          a.addScaledVector(b, 1 / 30);
-        }
-        if (!landing) return;
+        points.needsUpdate = true;
+        arc.geometry.setDrawRange(0, 2);
+        arc.visible = true;
+        return;
+      }
+      b.set(0, 0, -1).applyQuaternion(ray.getWorldQuaternion(q));
+      const flat = Math.hypot(b.x, b.z);
+      if (flat < 0.05 || b.y > 0.6) { reach = 0; return; } // straight down, or up at the sky
+      const slope = b.y / flat, ux = b.x / flat, uz = b.z / flat;
+      let far = 0;
+      for (; far < REACH; far += 0.05) {
+        const x = a.x + ux * far, z = a.z + uz * far;
+        if (x < -38 || x > 58 || z < -42 || z > 44) break;
+        if (far > 0.25 && model.walls.blocked(x, z)) { far = Math.max(0, far - 0.4); break; }
+        if (a.y + slope * far <= floorY(x, z)) break;
+      }
+      // Steady the far end, where a small hand tremor moves the spot a long way. Never past a wall.
+      reach = reach ? Math.min(far, reach + (far - reach) * Math.min(1, dt * 12)) : far;
+      const x = a.x + ux * reach, z = a.z + uz * reach, y = floorY(x, z);
+      landing = { x, z };
+      marker.position.set(x, y + 0.03, z);
+      const rise = 0.1 + reach * 0.06;
+      for (let n = 0; n < points.count; n++) {
+        const t = n / (points.count - 1);
+        points.setXYZ(n, a.x + (x - a.x) * t, a.y + (y - a.y) * t + 4 * rise * t * (1 - t), a.z + (z - a.z) * t);
       }
       points.needsUpdate = true;
-      arc.geometry.setDrawRange(0, count);
-      arc.visible = true;
-      marker.visible = !!landing;
-      marker.scale.setScalar(aiming ? 1.25 : 1);
+      arc.geometry.setDrawRange(0, points.count);
+      arc.visible = marker.visible = true;
+      marker.scale.setScalar((aiming ? 1.25 : 1) * (1 + reach * 0.05));
       marker.material.opacity = aiming ? 1 : 0.55;
     }
     function begin() { age = 0; goTo(0); placeMenu(0, true); }
-    return { scene: vr, camera, rig, refresh, tick, goTo, begin, menu, get lift() { return lift; } };
+    return { scene: vr, camera, rig, refresh, tick, goTo, begin, menu, walls: model.walls, get landing() { return landing; }, get lift() { return lift; } };
   }
 
   async function enter() {
