@@ -713,15 +713,25 @@ export function addVR({ renderer, scene, landscape, lighting, floorY, prepare, r
   }
   button.addEventListener('click', enter);
 
-  // Build while the page is still settling, so the headset is not left waiting after the click.
-  button.disabled = true;
-  button.textContent = 'Preparing VR…';
-  setTimeout(() => {
-    prepare();
-    try { world = build(); } catch (error) { console.error('VR model failed:', error); }
-    restore();
-    button.disabled = !world;
-    button.textContent = world ? 'Enter VR' : 'VR unavailable';
-  }, 300);
-  return { get world() { return world; } };
+  // Build ahead of the click, so the headset is not left waiting: once while the page settles, and
+  // again whenever something in the model is switched on or off.
+  let timer;
+  function rebuild() {
+    if (session) return;
+    clearTimeout(timer);
+    button.disabled = true;
+    button.textContent = 'Preparing VR…';
+    timer = setTimeout(() => {
+      world?.scene.traverse(o => o.geometry?.dispose());
+      world?.scene.background.dispose();
+      world = null;
+      prepare();
+      try { world = build(); } catch (error) { console.error('VR model failed:', error); }
+      restore();
+      button.disabled = !world;
+      button.textContent = world ? 'Enter VR' : 'VR unavailable';
+    }, 300);
+  }
+  rebuild();
+  return { rebuild, get world() { return world; } };
 }

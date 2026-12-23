@@ -14,10 +14,15 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
   }
 }
 
-// Equinox sun over Riverside (41.42 S), in the model frame: +X bears 30 deg true, +Z bears 120.
-function sunAt(hoursAfterNoon, target) {
+const DECLINATION = { summer: 23.44, equinox: 0, winter: -23.44 }; // degrees south
+
+// Sun over Riverside (41.42 S), in the model frame: +X bears 30 deg true, +Z bears 120.
+function sunAt(hoursAfterNoon, target, season = 'equinox') {
   const lat = THREE.MathUtils.degToRad(41.42), hour = hoursAfterNoon * Math.PI / 12;
-  const east = -Math.sin(hour), north = Math.sin(lat) * Math.cos(hour), up = Math.cos(lat) * Math.cos(hour);
+  const dec = THREE.MathUtils.degToRad(DECLINATION[season]);
+  const east = -Math.cos(dec) * Math.sin(hour);
+  const north = Math.sin(lat) * Math.cos(dec) * Math.cos(hour) - Math.cos(lat) * Math.sin(dec);
+  const up = Math.cos(lat) * Math.cos(dec) * Math.cos(hour) + Math.sin(lat) * Math.sin(dec);
   return target.set(east * 0.5 + north * 0.866, up, east * 0.866 - north * 0.5).normalize();
 }
 
@@ -78,6 +83,7 @@ export function setupLighting(scene, renderer) {
   addWarmLight([4.8, 1.95, -1.8], 1.90, 7.0, 0xffc58f);    // Bed 2 warm interior glow
 
   let currentEnvRT = null;
+  let season = 'equinox';
 
   function applyMood(mood = 'golden') {
     const uniforms = sky.material.uniforms;
@@ -133,7 +139,8 @@ export function setupLighting(scene, renderer) {
       warmMult = 0.3;
     }
 
-    sunAt(hour, sunDir);
+    // The golden and dusk looks are tuned to the equinox sunset, so only daytime follows the season.
+    sunAt(hour, sunDir, mood === 'morning' || mood === 'midday' ? season : 'equinox');
     uniforms['sunPosition'].value.copy(sunDir);
 
     sunLight.position.copy(sunDir).multiplyScalar(65).add(new THREE.Vector3(11, 0, -2));
@@ -187,5 +194,5 @@ export function setupLighting(scene, renderer) {
   }
 
   applyMood('golden');
-  return { applyMood, addWarmLight, warmLights, onMoodChange, sunDir };
+  return { applyMood, setSeason: (name) => { season = name; }, addWarmLight, warmLights, onMoodChange, sunDir };
 }

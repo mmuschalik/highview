@@ -15,6 +15,8 @@ import { buildHouse } from './house.js';
 import { buildSubfloor } from './subfloor.js';
 import { buildFraming } from './framing.js';
 import { buildSiteAndGarden } from './siteAndGarden.js';
+import { buildEnergyIdeas } from './energyIdeas.js';
+import { gardenSeat, seatGround } from './gardenLayout.js';
 import { terrainHeight } from './terrain.js';
 
 const container = document.getElementById('app');
@@ -108,6 +110,7 @@ composer.addPass(new OutputPass());
 const textures = createTextures();
 const lighting = setupLighting(scene, renderer);
 const house = buildHouse(textures, lighting);
+const energyIdeas = buildEnergyIdeas(house);
 // Keep the regular PBR glass in the GLB export. Only the browser needs a live reflection.
 function attachMirror(glass, geometry, facing, offset) {
   const mirror = new Reflector(geometry, {
@@ -140,6 +143,31 @@ const landscape = addLandscape(scene, lighting);
 
 // Calibrated Camera Presets (architectural + R26397 subfloor/structural exploration)
 const CAMERA_PRESETS = {
+  garagepower: {
+    pos: [4.2, 2.1, -10.4],
+    target: [5.0, 1.72, -13.9],
+    fov: 46,
+  },
+  switchboard: {
+    pos: [6.6, 2.1, -16.6],
+    target: [5.4, 1.9, -14.1],
+    fov: 50,
+  },
+  solar: {
+    pos: [23.5, 14.5, 9.5],
+    target: [7.5, 3.6, -6.5],
+    fov: 42,
+  },
+  solarrear: {
+    pos: [12.5, 12.5, -25],
+    target: [4.0, 3.2, -10.5],
+    fov: 42,
+  },
+  frontwindows: {
+    pos: [27.2, 1.9, -0.4],
+    target: [20.0, 1.75, -3.5],
+    fov: 46,
+  },
   entry: {
     pos: [27.8, 1.78, -10.4],
     target: [16.5, 1.70, -6.2],
@@ -230,6 +258,11 @@ const CAMERA_PRESETS = {
     target: [11.5, 0.5, -2.5],
     fov: 40,
   },
+  gardenseat: {
+    pos: [12.4, 0.75, 7.4],
+    target: [8.4, -0.7, 3.6],
+    fov: 50,
+  },
   firepit: {
     pos: [4.2, 1.45, 9.8],
     target: [11.5, 0.8, 3.8],
@@ -292,6 +325,7 @@ function walkFloorY(x, z) {
   // Rear Deck (-0.02m)
   if (x >= 13.15 && x <= 20.0 && z >= 0.0 && z <= 2.28) return -0.02;
   // Exterior ground / driveway
+  if (site.userData.gardenIdeas.group.visible && Math.hypot(x - gardenSeat.x, z - gardenSeat.z) < gardenSeat.r + 1.6) return seatGround(x, z);
   const h = terrainHeight(x, z);
   return h;
 }
@@ -525,6 +559,40 @@ document.querySelectorAll('[data-mood]').forEach((btn) => {
   });
 });
 
+let vr; // set only on headsets
+const btnGarden = document.getElementById('btn-garden');
+function showGardenIdeas(on) {
+  if (on === site.userData.gardenIdeas.group.visible) return;
+  site.userData.gardenIdeas.setVisible(on);
+  btnGarden.classList.toggle('active', on);
+  vr?.rebuild();
+  requestRender(true);
+}
+btnGarden.addEventListener('click', () => showGardenIdeas(!site.userData.gardenIdeas.group.visible));
+document.querySelector('[data-cam="gardenseat"]').addEventListener('click', () => showGardenIdeas(true));
+
+const btnEnergy = document.getElementById('btn-energy');
+function showEnergyIdeas(on) {
+  if (on === energyIdeas.visible) return;
+  energyIdeas.setVisible(on);
+  btnEnergy.classList.toggle('active', on);
+  vr?.rebuild();
+  requestRender(true);
+}
+btnEnergy.addEventListener('click', () => showEnergyIdeas(!energyIdeas.visible));
+document.querySelectorAll('#group-energy [data-cam]').forEach((b) => b.addEventListener('click', () => showEnergyIdeas(true)));
+
+function showSeason(season) {
+  lighting.setSeason(season);
+  site.userData.gardenIdeas.setSeason(season);
+  vr?.rebuild();
+  document.querySelectorAll('[data-season]').forEach((b) => b.classList.toggle('active', b.dataset.season === season));
+  // Golden and Dusk ignore the season, so move to Midday where the difference shows.
+  const mood = document.querySelector('[data-mood].active')?.dataset.mood;
+  document.querySelector(`[data-mood="${mood === 'morning' ? 'morning' : 'midday'}"]`).click();
+}
+document.querySelectorAll('[data-season]').forEach((b) => b.addEventListener('click', () => showSeason(b.dataset.season)));
+
 // =========================================================
 // FREE-ROAM KEYBOARD EXPLORATION (WASD / ARROWS + Q / E)
 // Lets users walk/crawl smoothly anywhere under the house!
@@ -607,6 +675,9 @@ if (initMood !== 'golden') {
     b.classList.toggle('active', b.dataset.mood === initMood);
   });
 }
+if (params.get('energy') === '1' || document.querySelector(`#group-energy [data-cam="${initCam}"]`)) showEnergyIdeas(true);
+if (params.get('garden') === '1' || initCam === 'gardenseat') showGardenIdeas(true);
+if (document.querySelector(`[data-season="${params.get('season')}"]`)) showSeason(params.get('season'));
 setCameraPreset(initCam, true);
 openGroup(document.querySelector(`[data-cam="${initCam}"]`)?.closest('.group')?.id.slice(6) ?? 'outside');
 
@@ -733,7 +804,7 @@ navigator.xr?.isSessionSupported('immersive-vr').then(async (supported) => {
   btnWalkIn.after(button);
   const activeMood = () => document.querySelector('[data-mood].active')?.dataset.mood ?? 'golden';
   let before;
-  addVR({
+  vr = addVR({
     renderer, scene, landscape, lighting, button,
     floorY: walkFloorY,
     getMood: activeMood,

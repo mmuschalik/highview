@@ -1027,7 +1027,7 @@ export function buildHouse(textures, lighting) {
     const sbPierH = yGutter - 0.56;
     addBox(0.44, sbPierH, 0.38, 6.26, 0.56 + sbPierH / 2, -14.13 - 0.19, matMidGrey);
     // Electrical switchboard / meter box recess panel (S.B. per PD26221-16)
-    addBox(0.04, 0.65, 0.30, 6.49, 0.56 + 1.45, -14.32, matFrame);
+    addBox(0.04, 0.65, 0.30, 6.49, 0.56 + 1.45, -14.32, matFrame).name = 'Switchboard_Panel';
 
     const sw = new THREE.Shape();
     sw.moveTo(0, 0);

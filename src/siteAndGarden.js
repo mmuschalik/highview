@@ -3,7 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { terrainHeight, drivewayProfile, clothesPad } from './terrain.js';
 import { siteCorners, neighbourFenceRuns, neighbourDriveways, lotBoundary, insideLot } from './siteLayout.js';
 import { court, tennyson, courtBulb, streetPoint, distanceTo, gradeStreets, smooth } from './streets.js';
-import { lawnOutline, boundaryPoint, inPlantingBed, nearGardenPath, frontGarden, inPolygon, SPA_X, SPA_Z } from './gardenLayout.js';
+import { lawnOutline, boundaryPoint, inPlantingBed, nearGardenPath, frontGarden, inPolygon, SPA_X, SPA_Z, gardenSeat, seatGround } from './gardenLayout.js';
 
 function seededRand(seed) {
   let s = seed % 2147483647;
@@ -27,6 +27,9 @@ export function buildSiteAndGarden(textures, lighting) {
   const group = new THREE.Group();
   group.name = 'Site_And_Dry_Tasmanian_Garden';
   const rng = seededRand(2026);
+  let terrain, fireBowl, fireLight;
+  const oldFirepit = new THREE.Group(); // round paving, chairs and nearby light, hidden when the fire moves (Garden Ideas)
+  group.add(oldFirepit);
 
   const matTerrain = new THREE.MeshStandardMaterial({
     name: 'terrain',
@@ -262,7 +265,7 @@ export function buildSiteAndGarden(textures, lighting) {
     geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     geo.setIndex(indices);
     geo.computeVertexNormals();
-    const terrain = new THREE.Mesh(geo, matTerrain);
+    terrain = new THREE.Mesh(geo, matTerrain);
     terrain.receiveShadow = true;
     group.add(terrain);
   }
@@ -709,7 +712,7 @@ export function buildSiteAndGarden(textures, lighting) {
         const fpPad = new THREE.Mesh(fpGeo, matSandstone);
         fpPad.name = 'Firepit_Stone_Courtyard';
         fpPad.receiveShadow = true;
-        group.add(fpPad);
+        oldFirepit.add(fpPad);
       }
 
       const fpCenterY = terrainHeight(fpX, fpZ) + fpLift;
@@ -745,7 +748,8 @@ export function buildSiteAndGarden(textures, lighting) {
         fpGroup.add(log);
       }
       group.add(fpGroup);
-      if (lighting) lighting.addWarmLight([fpX, fpCenterY + 0.55, fpZ], 2.2, 5.5, 0xff7b28);
+      fireBowl = fpGroup;
+      if (lighting) fireLight = lighting.addWarmLight([fpX, fpCenterY + 0.55, fpZ], 2.2, 5.5, 0xff7b28);
 
       // 4 Weathered Timber Outdoor Adirondack Lounge Chairs seated flush on the sloped stone patio
       const matChairWood = new THREE.MeshStandardMaterial({ color: 0x7b6a58, roughness: 0.88, metalness: 0.0 });
@@ -791,7 +795,7 @@ export function buildSiteAndGarden(textures, lighting) {
           rLeg.castShadow = true;
           cg.add(rLeg);
         }
-        group.add(cg);
+        oldFirepit.add(cg);
       };
       for (const [ang, dist] of [
         [0.45, 1.46],
@@ -1282,7 +1286,7 @@ export function buildSiteAndGarden(textures, lighting) {
 
   // Multi-stemmed Silvery Eucalyptus & Olive Trees
   const matBark = new THREE.MeshStandardMaterial({ color: 0x62574b, roughness: 0.92 });
-  function addNativeTree(x, z, height = 3.2, spread = 1.45, seed = 1) {
+  function addNativeTree(x, z, height = 3.2, spread = 1.45, seed = 1, leafMat = matEucLeaf, parent = group) {
     const tr = seededRand(seed);
     const tg = new THREE.Group();
     tg.position.set(x, terrainHeight(x, z) - 0.04, z);
@@ -1352,11 +1356,12 @@ export function buildSiteAndGarden(textures, lighting) {
     lGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     lGeo.setAttribute('normal', new THREE.Float32BufferAttribute(norm, 3));
     lGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    const canopy = new THREE.Mesh(lGeo, matEucLeaf);
+    const canopy = new THREE.Mesh(lGeo, leafMat);
     canopy.castShadow = true;
     canopy.receiveShadow = true;
     tg.add(canopy);
-    group.add(tg);
+    parent.add(tg);
+    return canopy;
   }
 
   // Keep the three existing trees in the rear border, inside the corrected fence.
@@ -1499,7 +1504,8 @@ export function buildSiteAndGarden(textures, lighting) {
     const lens = new THREE.Mesh(new THREE.BoxGeometry(0.092, 0.07, 0.092), matWarmLED);
     lens.position.y = 0.44;
     bg.add(lens);
-    group.add(bg);
+    // Garden Ideas paves over this spot, so the light goes with the old firepit.
+    (Math.hypot(x - gardenSeat.x, z - gardenSeat.z) < gardenSeat.r ? oldFirepit : group).add(bg);
   }
 
   // Keep every bollard strictly off the concrete driveway, off the sandstone steps & stone pathway,
@@ -1956,6 +1962,147 @@ export function buildSiteAndGarden(textures, lighting) {
     // Hide low-poly mannequin by default so architectural hero views stay photorealistic
     person.visible = false;
     group.add(person);
+  }
+
+  // =========================================================
+  // 11. GARDEN IDEAS: owner's options, not on the plans. Hidden until switched on.
+  // =========================================================
+  {
+    const ideas = new THREE.Group();
+    ideas.name = 'Garden_Ideas';
+    ideas.visible = false;
+    group.add(ideas);
+    const add = (geo, mat, x = 0, y = 0, z = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      m.castShadow = m.receiveShadow = true;
+      ideas.add(m);
+      return m;
+    };
+    const plant = (geo, mat, list) => {
+      const im = new THREE.InstancedMesh(geo, mat, list.length);
+      const d = new THREE.Object3D();
+      list.forEach(([x, z, scale, lift = 0], i) => {
+        d.position.set(x, seatGround(x, z) - 0.01 + lift, z);
+        d.rotation.y = rng() * Math.PI * 2;
+        d.scale.setScalar(scale * (0.92 + rng() * 0.16));
+        d.updateMatrix();
+        im.setMatrixAt(i, d.matrix);
+      });
+      im.castShadow = im.receiveShadow = true;
+      ideas.add(im);
+    };
+
+    // a) Fire seat: level flagstone circle off the deck-stair path. The curved bench backs onto
+    //    the lawn and faces the deck and the view.
+    const { x: sx, z: sz, r: sr } = gardenSeat;
+    const top = gardenSeat.y;
+    const disc = new THREE.CircleGeometry(sr, 48).rotateX(-Math.PI / 2);
+    for (let i = 0; i < disc.attributes.uv.count; i++) {
+      disc.attributes.uv.setXY(i, disc.attributes.position.getX(i) * 0.45, disc.attributes.position.getZ(i) * 0.45);
+    }
+    add(disc, matSandstone, sx, top, sz);
+    add(new THREE.CylinderGeometry(sr, sr, 0.7, 48, 1, true), matStepRiser, sx, top - 0.352, sz);
+
+    // Bench sweep; angles run from +X towards +Z.
+    const mid = 2.7, half = 1.15;
+    const arc = (r0, r1, h, y, mat, spread = half) => {
+      const shape = new THREE.Shape();
+      shape.absarc(0, 0, r1, mid - spread, mid + spread, false);
+      shape.absarc(0, 0, r0, mid + spread, mid - spread, true);
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 32 });
+      add(geo.rotateX(Math.PI / 2), mat, sx, top + y, sz);
+    };
+    arc(1.22, 1.48, 0.38, 0.38, matStepRiser, half - 0.08);
+    for (let k = 0; k < 4; k++) arc(1.10 + k * 0.115, 1.205 + k * 0.115, 0.04, 0.42, matTimber);
+    for (const y of [0.66, 0.80]) arc(1.555, 1.585, 0.10, y, matTimber);
+    for (let k = 0; k < 6; k++) {
+      const a = mid - half + 0.10 + k * (2 * half - 0.20) / 5;
+      add(new THREE.BoxGeometry(0.04, 0.46, 0.04), matFence, sx + Math.cos(a) * 1.61, top + 0.58, sz + Math.sin(a) * 1.61);
+    }
+    // Low planting behind the bench.
+    const ring = (n, r, scale, offset) => Array.from({ length: n }, (_, i) => {
+      const a = mid - 1.35 + (i + offset) * 2.7 / n, d = r + (rng() - 0.5) * 0.25;
+      return [sx + Math.cos(a) * d, sz + Math.sin(a) * d, scale];
+    });
+    plant(bronzeProto, matLomandra, ring(9, sr + 0.36, 1.0, 0.2));
+    plant(shrubProto, matCushionSilver, ring(7, sr + 0.55, 0.85, 0.6));
+    plant(shrubProto, matPurpleFlower, ring(5, sr + 0.75, 0.80, 0.4));
+
+    // b) Evergreen screen, about 1.7m, inside the fence between the living windows and the neighbour's access.
+    const screens = [[], []];
+    for (let i = 0; i < 10; i++) {
+      const [x, z] = boundaryPoint(3, 0.05 + i * 0.038, 0.72 + (i % 2) * 0.12);
+      for (const [lift, scale] of [[0, 1.75], [0.42, 1.65], [0.85, 1.45]]) {
+        screens[i % 3 === 1 ? 1 : 0].push([x, z, scale, lift]);
+      }
+    }
+    plant(shrubProto, matNativeSage, screens[0]);
+    plant(shrubProto, matDarkRosemary, screens[1]);
+
+    // c) small Japanese maple, under 3m tall and 7m from the house, clear of the easement and future-building area.
+    const maple = { x: 3.4, z: 7.4 };
+    const leaf = document.createElement('canvas');
+    leaf.width = leaf.height = 256;
+    const c = leaf.getContext('2d');
+    const lr = seededRand(77);
+    for (let i = 0; i < 46; i++) {
+      c.save();
+      c.translate(24 + lr() * 208, 24 + lr() * 208);
+      c.rotate(lr() * Math.PI * 2);
+      const v = 170 + Math.floor(lr() * 85);
+      c.fillStyle = `rgb(${v},${v},${v})`;
+      for (let lobe = -2; lobe <= 2; lobe++) {
+        c.save();
+        c.rotate(lobe * 0.62);
+        c.beginPath();
+        c.ellipse(0, -11, 3.6, 13 - Math.abs(lobe) * 1.8, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+      }
+      c.restore();
+    }
+    const leafTex = new THREE.CanvasTexture(leaf);
+    leafTex.colorSpace = THREE.SRGBColorSpace;
+    const matMaple = makeSprigMat(leafTex);
+    const canopy = addNativeTree(maple.x, maple.z, 2.3, 1.5, 611, matMaple, ideas);
+    const bed = [];
+    for (let i = 0; i < 9; i++) {
+      const a = i / 9 * Math.PI * 2;
+      bed.push([maple.x + Math.cos(a) * (0.55 + rng() * 0.35), maple.z + Math.sin(a) * (0.55 + rng() * 0.35), 0.8]);
+    }
+    plant(fescueProto, matPoaBlue, bed);
+
+    // Deciduous: green-red in summer, scarlet in autumn, bare in winter.
+    const setSeason = (season) => {
+      canopy.visible = season !== 'winter';
+      matMaple.color.setHex(season === 'summer' ? 0x8a3a30 : 0xd2502a);
+    };
+    setSeason('equinox');
+
+    // Showing the ideas also regrades the lawn at the seat and moves the fire there as a portable
+    // bowl, off the sewer connection beneath the round paving.
+    const ground = terrain.geometry.attributes.position;
+    const natural = ground.array.slice();
+    const bowlAt = fireBowl.position.clone(), lightAt = fireLight?.position.clone();
+    const setVisible = (on) => {
+      ideas.visible = on;
+      oldFirepit.visible = !on;
+      for (let i = 0; i < ground.count; i++) {
+        const x = natural[i * 3], z = natural[i * 3 + 2];
+        if (Math.hypot(x - sx, z - sz) > sr + 1.6) continue;
+        ground.setY(i, on ? seatGround(x, z) - (Math.hypot(x - sx, z - sz) < sr ? 0.05 : 0) : natural[i * 3 + 1]);
+      }
+      ground.needsUpdate = true;
+      terrain.geometry.computeVertexNormals();
+      const fx = sx + 0.25, fz = sz - 0.12;
+      if (on) fireBowl.position.set(fx, top, fz); else fireBowl.position.copy(bowlAt);
+      fireBowl.scale.setScalar(on ? 0.8 : 1);
+      if (fireLight) {
+        if (on) fireLight.position.set(fx, top + 0.45, fz); else fireLight.position.copy(lightAt);
+      }
+    };
+    group.userData.gardenIdeas = { group: ideas, setVisible, setSeason };
   }
 
   return group;

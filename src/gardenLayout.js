@@ -1,4 +1,5 @@
 import { lotBoundary, insideLot } from './siteLayout.js';
+import { terrainHeight } from './terrain.js';
 
 export function inPolygon(x, z, polygon) {
   let inside = false;
@@ -96,4 +97,17 @@ export function nearGardenPath(x, z, radius = 1.25) {
 export function inPlantingBed(x, z) {
   if (!insideLot(x, z, 0.45) || nearGardenPath(x, z) || inPolygon(x, z, firepitOutline)) return false;
   return inPolygon(x, z, frontGarden) || cornerDrifts.some((d) => inPolygon(x, z, d));
+}
+
+// Optional fire seat beside the deck stairs (Garden Ideas), clear of the sewer run. The patio is level at mid-slope: cut into the uphill side,
+// filled on the downhill side, with the lawn regraded to meet it.
+export const gardenSeat = { x: 8.95, z: 4.3, r: 1.8 };
+gardenSeat.y = terrainHeight(gardenSeat.x, gardenSeat.z) + 0.04;
+export function seatGround(x, z) {
+  const natural = terrainHeight(x, z);
+  const d = Math.hypot(x - gardenSeat.x, z - gardenSeat.z) - gardenSeat.r;
+  if (d < 0) return gardenSeat.y;
+  // Leave the ground under the deck-stair path and over the stormwater pipe as it is.
+  const t = Math.min(1, Math.max(0, (d - 0.65) / 0.95, (x - 10.3) / 0.5, (2.6 - z) / 0.45));
+  return gardenSeat.y - 0.05 + (natural - gardenSeat.y + 0.05) * t * t * (3 - 2 * t);
 }

@@ -236,6 +236,8 @@
       <button data-group="rooms">Rooms</button>
       <button data-group="outside">Outside</button>
       <button data-group="structure">Structure</button>
+      <button data-group="sun">Sun</button>
+      <button data-group="energy">Energy</button>
       <div class="sep"></div>
       <button id="btn-walkin" class="eng-toggle" title="Walk-In Mode (175cm person, all doors & garage open — WASD + Drag)">Walk-In (175cm)</button>
       <div class="sep"></div>
@@ -264,7 +266,23 @@
       <button data-cam="street">Street</button>
       <button data-cam="deck">Rear Deck</button>
       <button data-cam="firepit">Firepit</button>
+      <button data-cam="gardenseat">Fire Seat</button>
+      <button id="btn-garden" class="eng-toggle" title="Show the fire seat, screening shrubs and maple (ideas, not on the plans)">Garden Ideas</button>
       <button data-cam="aerial">Aerial</button>
+    </div>
+    <div class="row group" id="group-sun">
+      <button data-cam="frontwindows">Front Windows</button>
+      <div class="sep"></div>
+      <button data-season="summer" title="21 December (Morning and Midday only)">Summer</button>
+      <button data-season="equinox" class="active" title="March and September (Morning and Midday only)">Autumn / Spring</button>
+      <button data-season="winter" title="21 June (Morning and Midday only)">Winter</button>
+    </div>
+    <div class="row group" id="group-energy">
+      <button data-cam="garagepower">Charger &amp; Battery</button>
+      <button data-cam="switchboard">Switchboard</button>
+      <button data-cam="solar">Solar (East)</button>
+      <button data-cam="solarrear">Solar (West)</button>
+      <button id="btn-energy" class="eng-toggle" title="Show the EV charger, battery, inverter, switchboard and solar panels (ideas, not on the plans)">Energy Ideas</button>
     </div>
     <div class="row group" id="group-structure">
       <button data-cam="subfloor">Under House</button>
