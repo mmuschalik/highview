@@ -1235,6 +1235,63 @@ export function buildHouse(textures, lighting) {
       addDoubleGPO('GPO_' + room, x, z, height, facing, room, floor, true);
     }
     // ---------------------------------------------------------------
+    // Light switches: the 17 on PD26221-16 Rev04, 1100 mm above the floor to the centre (owner),
+    // moved only where a door or joinery in the model needs it. An orange edge marks a proposal
+    // that is not on the plan. Display only: they do not switch the lights.
+    // ---------------------------------------------------------------
+    {
+      const switches = new THREE.Group();
+      switches.name = 'Light_Switches';
+      const proposedMat = new THREE.MeshStandardMaterial({ color: 0xe89b52, roughness: 0.5 });
+      const HEIGHT = 1.10;
+      const addSwitch = (name, x, z, facing, { gangs = 1, floor = FFL, twoWay = false, proposed = false, height = HEIGHT } = {}) => {
+        const g = new THREE.Group();
+        g.name = 'Switch_' + name.replace(/\W+/g, '_');
+        g.position.set(x, floor + height, z);
+        g.rotation.y = facing;
+        g.userData = { purpose: name, heightAFFL: height, gangs, twoWay, proposed };
+        const part = (w, h, d, y, pz, mat) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(0, y, pz);
+          m.receiveShadow = true;
+          g.add(m);
+        };
+        if (proposed) part(0.088, 0.128, 0.008, 0, 0, proposedMat);
+        part(0.076, 0.116, 0.012, 0, 0, plateMat);
+        for (let i = 0; i < gangs; i++) {
+          const y = ((gangs - 1) / 2 - i) * 0.032;
+          part(0.026, 0.024, 0.002, y, 0.0065, slotMat);
+          part(0.022, 0.020, 0.005, y, 0.0085, switchMat);
+        }
+        switches.add(g);
+      };
+      const two = { twoWay: true }, extra = { proposed: true };
+      addSwitch('Garage', 3.72, -8.153, north, { floor: 0.60 });
+      addSwitch('Stairs top', 3.649, -7.29, east, { twoWay: true, floor: 0.56 });
+      addSwitch('Stairs and hall', 5.14, -4.941, south, two);
+      addSwitch('Master', 3.533, -3.86, west);
+      addSwitch('Walk-in robe', 2.36, -3.941, south); // master side of the nib: shelves fill the plan's spot
+      addSwitch('Ensuite', 1.32, -4.063, north);
+      addSwitch('Bathroom', 5.68, -5.063, north);
+      addSwitch('Powder room', 8.671, -6.24, west);
+      addSwitch('Office', 10.84, -5.059, north);
+      addSwitch('Bedroom 2', 5.45, -3.941, south); // hall wall beside the door: the model has no robe end walls
+      addSwitch('Bedroom 3', 7.88, -3.941, south);
+      addSwitch('Laundry and pantry, hall end', 11.421, -2.84, west, two);
+      addSwitch('Laundry and pantry, kitchen end', 13.098, -1.35, west, two);
+      // The plan groups these three where the hall meets the kitchen, now behind the entry mirror:
+      // hall on the hall wall at that end, the other two beside the front door.
+      addSwitch('Hall', 12.95, -4.941, south, two);
+      addSwitch('Kitchen', 13.55, -6.17, south, two);
+      addSwitch('Living and dining', 13.64, -6.17, south, two);
+      addSwitch('Living and dining, deck door', 15.79, -0.226, north, two);
+      // Proposals
+      addSwitch('Island pendant, dining pendant, LED strips', 13.45, -6.17, south, { ...extra, gangs: 3 });
+      addSwitch('Front door: porch and garage front lights', 13.74, -6.17, south, { ...extra, gangs: 2 });
+      addSwitch('Deck lights', 15.79, -0.226, north, { ...extra, height: HEIGHT + 0.15 });
+      group.add(switches);
+    }
+    // ---------------------------------------------------------------
     // Livability audit item 8: service rough-ins (indicative positions).
     // ---------------------------------------------------------------
     {
