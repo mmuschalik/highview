@@ -590,18 +590,21 @@ btnEnergy.addEventListener('click', () => showEnergyIdeas(!energyIdeas.visible))
 document.querySelectorAll('#group-energy [data-cam]').forEach((b) => b.addEventListener('click', () => showEnergyIdeas(true)));
 
 const btnWindows = document.getElementById('btn-windows');
-const btnSwing = document.getElementById('btn-swing');
-function openWindows(on, swing = false) {
+const swingButtons = [...document.querySelectorAll('[data-swing]')];
+function openWindows(on, swing = []) {
   const { windows } = house.userData;
-  if (on === windows.open && swing === windows.swing) return;
+  if (on === windows.open && swing.join() === windows.swing.join()) return;
   windows.setOpen(on, swing);
   btnWindows.classList.toggle('active', on);
-  btnSwing.classList.toggle('active', windows.swing);
+  for (const b of swingButtons) b.classList.toggle('active', windows.swing.includes(b.dataset.swing));
   vr?.rebuild();
   requestRender(true);
 }
 btnWindows.addEventListener('click', () => openWindows(!house.userData.windows.open));
-btnSwing.addEventListener('click', () => openWindows(true, !house.userData.windows.swing));
+for (const b of swingButtons) b.addEventListener('click', () => {
+  const { swing } = house.userData.windows, id = b.dataset.swing;
+  openWindows(true, swing.includes(id) ? swing.filter((w) => w !== id) : [...swing, id]);
+});
 
 function showSeason(season) {
   lighting.setSeason(season);
@@ -697,7 +700,7 @@ if (initMood !== 'golden') {
   });
 }
 if (params.get('energy') === '1' || document.querySelector(`#group-energy [data-cam="${initCam}"]`)) showEnergyIdeas(true);
-if (params.get('windows') === '1') openWindows(true, params.get('swing') === '1');
+if (params.get('windows') === '1') openWindows(true, params.get('swing')?.split(','));
 if (params.get('garden') === '1' || initCam === 'gardenseat') showGardenIdeas(true);
 if (document.querySelector(`[data-season="${params.get('season')}"]`)) showSeason(params.get('season'));
 setCameraPreset(initCam, true);
