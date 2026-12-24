@@ -1280,7 +1280,7 @@ export function buildHouse(textures, lighting) {
       addSwitch('Kitchen, by the window', 14.66 + 0.10, -0.226, north, ['Kitchen downlights', 'Island pendant and LED']);
       addSwitch('Deck door, bench side', 15.85 - 0.10, -0.226, north, ['Dining pendant', '~ Deck']);
       // Hall and garage steps
-      addSwitch('Hall by main bath', 5.14, -4.941, south, ['2 Hall, 3 downlights', '2 Downlight near garage']);
+      addSwitch('Hall by main bath, stair side', 4.821, -5.07, west, ['2 Hall, 3 downlights', '2 Downlight near garage']);
       addSwitch('Garage steps', 3.649, -7.29, east, ['2 Downlight near garage'], { floor: 0.56 });
       addSwitch('Garage', 3.72, -8.153, north, ['Garage'], { floor: 0.60 });
       // Bedrooms and office
