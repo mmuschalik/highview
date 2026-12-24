@@ -24,7 +24,11 @@ function roundedPath(x, y, w, h, r) {
   return p;
 }
 
-export function addPeninsula(group, stone, steel, oak, zA, zB, sinkZ) {
+export function addPeninsula(parent, stone, steel, oak, zA, zB, sinkZ, stripWash) {
+  // Drawn for a stone surface at y 0.94, then lifted to 900mm above the finished floor (y 0.06).
+  const group = new THREE.Group();
+  group.position.y = 0.02;
+  parent.add(group);
   const mid = (zA + zB) / 2, length = zB - zA;
   // Local drawing coordinates are X and -Z. Leave the cabinet hollow under the cutout.
   const slab = roundedPath(-0.468, -length/2+0.002, 0.936, length-0.004, 0.004);
@@ -44,9 +48,24 @@ export function addPeninsula(group, stone, steel, oak, zA, zB, sinkZ) {
   }
   stonePart(top, 0.902, mid, 0);
   for (const side of [-1, 1]) {
-    stonePart(new RoundedBoxGeometry(0.94,0.84,0.04,2,0.002), 0.48, mid+side*(length/2-0.02), side);
+    stonePart(new RoundedBoxGeometry(0.94,0.86,0.04,2,0.002), 0.47, mid+side*(length/2-0.02), side);
   }
-  mesh(group, new THREE.BoxGeometry(0.62,0.60,length-0.08), oak, 15.22,0.36,mid);  mesh(group, new THREE.BoxGeometry(0.024,0.24,length-0.08),oak,15.518,0.78,mid);
+  mesh(group, new THREE.BoxGeometry(0.62,0.50,length-0.08), oak, 15.22,0.41,mid);
+  // Kickboard set back 60mm on both long sides, with an LED strip under the cabinet edge on the stool side.
+  const run = length - 0.08;
+  mesh(group, new THREE.BoxGeometry(0.50,0.12,run), new THREE.MeshStandardMaterial({color:0x2a2c2f,roughness:0.6}), 15.22,0.10,mid);
+  const led = new THREE.MeshStandardMaterial({color:0xfff1d6,emissive:0xffd29c,emissiveIntensity:1.2,roughness:0.6});
+  {
+    const side = 1; // stool side only (owner)
+    const strip = mesh(group, new THREE.BoxGeometry(0.012,0.006,run-0.04), led, 15.22+side*0.285,0.157,mid);
+    strip.name = 'LED_Strip_Island_Kick';
+    strip.castShadow = false;
+    // Glow on the kickboard and across the floor, brightest nearest the strip.
+    const kickGlow = mesh(group, new THREE.PlaneGeometry(run,0.12).rotateY(side*Math.PI/2), stripWash, 15.22+side*0.252,0.10,mid);
+    const floorGlow = mesh(group, new THREE.PlaneGeometry(run,0.50).rotateX(-Math.PI/2).rotateY(side*Math.PI/2), stripWash, 15.22+side*0.505,0.044,mid);
+    for (const glow of [kickGlow,floorGlow]) glow.castShadow = glow.receiveShadow = false;
+  }
+  mesh(group, new THREE.BoxGeometry(0.024,0.24,length-0.08),oak,15.518,0.78,mid);
   for (const side of [-1,1]) mesh(group,new THREE.BoxGeometry(0.60,0.24,0.02),oak,15.21,0.78,mid+side*(length/2-0.05));
 
   // Rounded stainless bowl, with a rolled transition into its base.
@@ -132,10 +151,8 @@ export function furnishDining(group, wood) {
     chair.rotation.y = angle;
     group.add(chair);
   }
-  for (const side of [-1,1]) {
-    for (const dz of [-0.41,0.41]) chair(18.45+side*0.615,-2.05+dz,side*Math.PI/2);
-    chair(18.45,-2.05+side*1.18,side<0?Math.PI:0);
-  }
+  // Two along each long side of the 1500 x 900 mm table.
+  for (const side of [-1,1]) for (const dz of [-0.33,0.33]) chair(18.45+side*0.56,-2.05+dz,side*Math.PI/2);
 }
 
 export function styleKitchen(group) {
@@ -144,7 +161,7 @@ export function styleKitchen(group) {
   const vase = [[0,0],[0.058,0],[0.085,0.05],[0.087,0.104],[0.076,0.143],[0.04,0.19],[0.036,0.223],[0.028,0.223],[0.03,0.19]];
   const vessel = profile => new THREE.LatheGeometry(profile.map(p=>new THREE.Vector2(...p)),40);
   mesh(group,vessel(bowl),clay,18.45,0.81,-2.05);
-  mesh(group,vessel(vase),clay,15.63,0.94,-0.41);
+  mesh(group,vessel(vase),clay,15.63,0.96,-0.41);
   const stems = [], leaves = [];
   for (let j=0;j<5;j++) {
     const a = j*2.4, h = 0.37+j*0.039;
@@ -163,7 +180,7 @@ export function styleKitchen(group) {
     }
   }
   for (const [parts,color] of [[stems,0x65523c],[leaves,0x687254]]) {
-    mesh(group,mergeGeometries(parts),new THREE.MeshStandardMaterial({color,roughness:0.84}),15.63,0.94,-0.41);
+    mesh(group,mergeGeometries(parts),new THREE.MeshStandardMaterial({color,roughness:0.84}),15.63,0.96,-0.41);
     parts.forEach(g=>g.dispose());
   }
 }

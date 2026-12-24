@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { makeSign } from './sign.js';
 import { mainRoofY } from './terrain.js';
 
 /**
@@ -35,26 +36,11 @@ export function buildEnergyIdeas(house) {
   const box = (w, h, d, mat, x, y, z) => add(new THREE.BoxGeometry(w, h, d), mat, x, y, z);
   const unit = (w, h, d, mat, x, y, z, r = 0.03) => add(new RoundedBoxGeometry(w, h, d, 3, r), mat, x, y, z);
 
-  // Signs are flat meshes, not sprites, so they also appear in the headset.
   const sign = (title, detail, x, y, z, turn = 0, width = 0.94) => {
-    const c = document.createElement('canvas');
-    c.width = 640; c.height = 160;
-    const g = c.getContext('2d');
-    g.fillStyle = 'rgba(16,20,26,0.92)';
-    g.beginPath(); g.roundRect(4, 4, 632, 152, 22); g.fill();
-    g.strokeStyle = '#e89b52'; g.lineWidth = 4; g.stroke();
-    g.textAlign = 'center'; g.fillStyle = '#fff';
-    g.font = 'bold 50px -apple-system, "Segoe UI", sans-serif';
-    g.fillText(title, 320, 70, 600);
-    g.fillStyle = '#cfd4d8';
-    g.font = '34px -apple-system, "Segoe UI", sans-serif';
-    g.fillText(detail, 320, 122, 600);
-    const map = new THREE.CanvasTexture(c);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = 8;
-    const m = add(new THREE.PlaneGeometry(width, width / 4), new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false }), x, y, z);
+    const m = makeSign(title, detail, width);
+    m.position.set(x, y, z);
     m.rotation.y = turn;
-    m.castShadow = m.receiveShadow = false;
+    garage.add(m);
     return m;
   };
 

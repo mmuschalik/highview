@@ -112,7 +112,7 @@ const lighting = setupLighting(scene, renderer);
 const house = buildHouse(textures, lighting);
 const energyIdeas = buildEnergyIdeas(house);
 // Keep the regular PBR glass in the GLB export. Only the browser needs a live reflection.
-function attachMirror(glass, geometry, facing, offset) {
+function attachMirror(glass, geometry, facing, offset, range = Infinity) {
   const mirror = new Reflector(geometry, {
     textureWidth: 768, textureHeight: 512, multisample: 4, clipBias: 0.001, color: 0xb5b5b5,
   });
@@ -122,7 +122,7 @@ function attachMirror(glass, geometry, facing, offset) {
   const reflect = mirror.onBeforeRender;
   mirror.onBeforeRender = (renderer, scene, view) => {
     // Skip auxiliary cameras and the AO normal pass.
-    if (view === camera && !scene.overrideMaterial) reflect.call(mirror, renderer, scene, view);
+    if (view === camera && !scene.overrideMaterial && view.position.distanceTo(glass.position) < range) reflect.call(mirror, renderer, scene, view);
   };
   glass.parent.add(mirror);
   glass.visible = false;
@@ -131,6 +131,8 @@ const glass = house.getObjectByName('Entry mirror glass');
 const { width: mirrorDepth, height: mirrorHeight, depth: mirrorWidth } = glass.geometry.parameters;
 attachMirror(glass, new THREE.PlaneGeometry(mirrorWidth, mirrorHeight), 1, mirrorDepth / 2);
 attachMirror(house.getObjectByName('Ensuite_Eclipse_900_Mirror'), new THREE.CircleGeometry(0.45, 80), -1, 0.006);
+// It faces the rest of the house, so skip the extra drawing unless the viewer is near the bathroom.
+attachMirror(house.getObjectByName('Main_Bath_Round_750_Mirror'), new THREE.CircleGeometry(0.375, 80), 1, 0.006, 5);
 attachMirror(house.getObjectByName('PWDR_Mirror'), new THREE.PlaneGeometry(0.49, 0.79), -1, 0.002);
 const subfloor = buildSubfloor(textures);
 const framing = buildFraming(textures);
@@ -262,6 +264,11 @@ const CAMERA_PRESETS = {
     pos: [12.4, 0.75, 7.4],
     target: [8.4, -0.7, 3.6],
     fov: 50,
+  },
+  backwindows: {
+    pos: [12.9, 1.75, 3.0],
+    target: [8.3, 1.25, -0.2],
+    fov: 62,
   },
   firepit: {
     pos: [4.2, 1.45, 9.8],
@@ -582,6 +589,16 @@ function showEnergyIdeas(on) {
 btnEnergy.addEventListener('click', () => showEnergyIdeas(!energyIdeas.visible));
 document.querySelectorAll('#group-energy [data-cam]').forEach((b) => b.addEventListener('click', () => showEnergyIdeas(true)));
 
+const btnWindows = document.getElementById('btn-windows');
+function openWindows(on) {
+  if (on === house.userData.windows.open) return;
+  house.userData.windows.setOpen(on);
+  btnWindows.classList.toggle('active', on);
+  vr?.rebuild();
+  requestRender(true);
+}
+btnWindows.addEventListener('click', () => openWindows(!house.userData.windows.open));
+
 function showSeason(season) {
   lighting.setSeason(season);
   site.userData.gardenIdeas.setSeason(season);
@@ -676,6 +693,7 @@ if (initMood !== 'golden') {
   });
 }
 if (params.get('energy') === '1' || document.querySelector(`#group-energy [data-cam="${initCam}"]`)) showEnergyIdeas(true);
+if (params.get('windows') === '1') openWindows(true);
 if (params.get('garden') === '1' || initCam === 'gardenseat') showGardenIdeas(true);
 if (document.querySelector(`[data-season="${params.get('season')}"]`)) showSeason(params.get('season'));
 setCameraPreset(initCam, true);
