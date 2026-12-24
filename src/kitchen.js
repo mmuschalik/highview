@@ -155,6 +155,66 @@ export function furnishDining(group, wood) {
   for (const side of [-1,1]) for (const dz of [-0.33,0.33]) chair(18.45+side*0.56,-2.05+dz,side*Math.PI/2);
 }
 
+// D-shaped, gently scooped timber seat: straight edge to the bench (-x), curve to the room (+x).
+function stoolSeat() {
+  const around = 72, half = 0.212, thick = 0.036;
+  // [how far out from the middle, height]: over the top, round the edge and back underneath
+  const profile = [[0,0],[0.25,0],[0.5,0],[0.7,0],[0.85,0],[0.94,-0.001],[0.98,-0.004],[0.997,-0.010],[1,-0.017],[0.985,-0.026],[0.95,-0.033],[0.88,-thick],[0,-thick]];
+  const position = [], uv = [], index = [];
+  profile.forEach(([r,drop],ring) => {
+    for (let i=0;i<=around;i++) {
+      const a = i/around*Math.PI*2, c = Math.cos(a), s = Math.sin(a);
+      const n = c>0 ? 2.15 : 5; // near-ellipse in front, squared-off at the back
+      const k = (Math.abs(c)**n+Math.abs(s)**n)**(-1/n);
+      const x = r*k*c*(c>0?0.185:0.135), z = r*k*s*half;
+      const scoop = ring<9 ? 0.017*(z/half)**2 - 0.011*(1-(x/0.185)**2)*(1-(z/half)**2) : 0.017*(z/half)**2*0.7;
+      position.push(x,drop+scoop,z);
+      uv.push(0.5+x*2,0.5+z);
+      if (ring && i<around) {
+        const p = (ring-1)*(around+1)+i, q = p+around+1;
+        index.push(p,p+1,q,q,p+1,q+1);
+      }
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Counter stools after the owner's kitchen concept: oak seat 650 mm high on a slim black steel frame. */
+export function addBarStools(group, wood, steel, x, places) {
+  const top = 0.615, foot = 0.21, parts = [];
+  const leg = (sx,sz,y) => { // splayed: wider at the floor than under the seat
+    const k = 1-y/top;
+    return [0.012+sx*(0.082+0.072*k), y, sz*(0.128+0.062*k)];
+  };
+  const corners = [[-1,-1],[1,-1],[1,1],[-1,1]];
+  corners.forEach(([sx,sz],i) => {
+    const [tx,tz] = corners[(i+1)%4];
+    parts.push(rod(leg(sx,sz,0.004),leg(sx,sz,top),0.0075,0.0075));       // leg
+    parts.push(rod(leg(sx,sz,top-0.006),leg(tx,tz,top-0.006),0.006,0.006)); // rail under the seat
+    parts.push(rod(leg(sx,sz,foot),leg(tx,tz,foot),0.0065,0.0065));       // footrest ring
+    const pad = new THREE.CylinderGeometry(0.0105,0.0105,0.008,12);
+    const [px,,pz] = leg(sx,sz,0);
+    parts.push(pad.translate(px,0.004,pz));
+  });
+  const frame = mergeGeometries(parts);
+  parts.forEach(g=>g.dispose());
+  const seat = stoolSeat();
+  places.forEach(([z,turn]) => {
+    const stool = new THREE.Group();
+    stool.name = 'Bar stool';
+    mesh(stool,frame,steel,0,0,0);
+    mesh(stool,seat,wood,0,0.65,0);
+    stool.position.set(x,0.06,z);
+    stool.rotation.y = turn;
+    group.add(stool);
+  });
+}
+
 export function styleKitchen(group) {
   const clay = new THREE.MeshStandardMaterial({color:0xc3af91,roughness:0.84,side:THREE.DoubleSide});
   const bowl = [[0,0],[0.065,0],[0.082,0.012],[0.128,0.04],[0.142,0.077],[0.135,0.079],[0.12,0.047],[0.075,0.02],[0,0.015]];

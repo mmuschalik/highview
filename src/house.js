@@ -6,7 +6,7 @@ import { furnishOffice } from './office.js';
 import { mineralFinishes, mapPlaster } from './plaster.js';
 import { addBedding } from './bedding.js';
 import { addCeilingCurtain } from './curtain.js';
-import { addDiningClock, addPeninsula, furnishDining, styleKitchen, wovenMaterial } from './kitchen.js';
+import { addBarStools, addDiningClock, addPeninsula, furnishDining, styleKitchen, wovenMaterial } from './kitchen.js';
 import { addEntryJoinery } from './entryFinishes.js';
 import * as THREE from 'three';
 import { makeSign } from './sign.js';
@@ -2260,12 +2260,8 @@ export function buildHouse(textures, lighting) {
       group.add(spout);
       addBox(0.012, 0.012, 0.06, tapX, top + 0.14, sz + 0.03, matNickel);  // side lever
     }
-    // 3 sleek oak/black breakfast bar stools tucked under B'BAR overhang (x = 15.76), seats 650mm above the floor
-    for (const sz of [-0.95, -1.60, -2.25]) {
-      addBox(0.34, 0.04, 0.34, 15.76, 0.69, sz, matWarmOak);
-      addBox(0.30, 0.61, 0.03, 15.76, 0.365, sz - 0.14, matFrame);
-      addBox(0.30, 0.61, 0.03, 15.76, 0.365, sz + 0.14, matFrame);
-    }
+    // 3 oak and black steel stools part-tucked under the B'BAR overhang, seats 650 mm above the floor
+    addBarStools(group, diningOak, matFrame, 15.78, [[-0.95, 0.05], [-1.60, -0.03], [-2.25, -0.08]]);
 
     // --- 2) UTILITY / WIP (x = 9.77..13.10, z = -4.00..-0.22 — exact 1700 | 90 | 1470 layout!) ---
     // West wall: Tall CUP'D (z = -3.90..-2.80, Door 11 starts right beside its east edge!) + Laundry Bench + W/M + Trough (TR)
