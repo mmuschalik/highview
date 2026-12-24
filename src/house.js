@@ -59,9 +59,11 @@ export function buildHouse(textures, lighting) {
   const windowSashes = [], windowSigns = [], windowBlinds = [];
   group.userData.windows = {
     open: false,
-    setOpen(open) {
+    swing: false, // tilt-and-turn windows swing in from the side instead of tilting
+    setOpen(open, swing = false) {
       this.open = open;
-      for (const move of windowSashes) move(open);
+      this.swing = open && swing;
+      for (const move of windowSashes) move(open, this.swing);
       for (const sign of windowSigns) sign.visible = open;
       for (const blind of windowBlinds) blind.visible = !open;
     },
@@ -569,7 +571,8 @@ export function buildHouse(textures, lighting) {
 
   function addWindowFrame(x, y, z, w, h, rotY = 0, rakedSlope = 0, mullions = 0, horizTransomRatio = 0, opening = {}) {
     // opening.type: 'awning' (hinged at the top, bottom pushes out), 'tilt' (hinged at the bottom, top
-    // comes in) or 'slide' (left leaf runs behind the right); .pane says which side of the bar opens.
+    // comes in) or 'slide' (left leaf runs behind the right); .pane says which side of the bar opens
+    // (none: the whole window). .turn: it can also swing in, hinged on the left as seen from inside.
     // .sign: [title, detail]. Local +z is outdoors.
     const wg = new THREE.Group();
     wg.position.set(x, y, z);
@@ -613,7 +616,7 @@ export function buildHouse(textures, lighting) {
       wg.add(tBar);
     }
 
-    const { type, pane, sign } = opening;
+    const { type, pane, sign, turn } = opening;
     const barY = h * horizTransomRatio;
     let sash = null;
     // Fixed glass covers whatever the sash does not.
@@ -641,9 +644,17 @@ export function buildHouse(textures, lighting) {
       pane2.position.set(sw / 2, base + sh / 2, 0);
       sash.add(pane2);
       wg.add(sash);
-      windowSashes.push(open => {
+      windowSashes.push((open, swing) => {
+        if (turn) {
+          // Turn about the inner edge of the hinge stile, so the leaf clears the jamb.
+          const a = open && swing ? -THREE.MathUtils.degToRad(85) : 0, cos = Math.cos(a), sin = Math.sin(a);
+          sash.rotation.y = a;
+          sash.position.x = x1 - sw * cos + 0.025 * sin;
+          sash.position.z = -0.005 + sw * sin + 0.025 * cos;
+          if (a) { sash.rotation.x = 0; return; }
+        }
         if (type === 'slide') sash.position.x = x0 + (open ? w / 2 - ft - 0.025 : 0);
-        else sash.rotation.x = open ? -THREE.MathUtils.degToRad(type === 'awning' ? 30 : 14) : 0;
+        else sash.rotation.x = open ? -THREE.MathUtils.degToRad(type === 'awning' ? 30 : 8) : 0;
       });
     }
     if (sign) {
@@ -667,7 +678,7 @@ export function buildHouse(textures, lighting) {
     gShape.closePath();
     const glass = new THREE.Mesh(new THREE.ShapeGeometry(gShape), matGlass);
     glass.position.z = -0.025;
-    wg.add(glass);
+    if (type !== 'tilt' || pane) wg.add(glass); // a full-height sash has its own glass
 
     // Exterior folded Colorbond sill flashing with drip lip (projects 28mm proud to cast crisp shadow!)
     const sillFlash = new THREE.Mesh(new RoundedBoxGeometry(w + 0.036, 0.018, fd + 0.056, 2, 0.004), matFlashing);
@@ -1361,8 +1372,8 @@ export function buildHouse(textures, lighting) {
       { x: 1.15, w: 1.81, sill: 0.65, h: 1.50, mullions: 0, transom: 0.40, opening: { type: 'awning', pane: 'lower', sign: ['W6', 'bottom pushes out'] } },  // W6 Master (1500x1810 awning, horizontal bar below mid)
       { x: 4.385, w: 1.50, sill: 0.65, h: 1.50, mullions: 0, transom: 0.40, opening: { type: 'awning', pane: 'lower', sign: ['W5', 'bottom pushes out'] } }, // W5 Bed 2 (1500x1500 awning, horizontal bar below mid)
       { x: 7.475, w: 1.50, sill: 0.65, h: 1.50, mullions: 0, transom: 0.40, opening: { type: 'awning', pane: 'lower', sign: ['W4', 'bottom pushes out'] } }, // W4 Bed 3 (1500x1500 awning, horizontal bar below mid)
-      { x: 10.44, w: 0.91, sill: 0.35, h: 1.80, mullions: 0, transom: 0.437, opening: { type: 'tilt', pane: 'upper', sign: ['W3', 'top tilts in'] } },    // W3 Laundry (1800x910 Tilt&Turn) — fully WEST of the laundry|pantry wall (x 11.48), per PD26221-05
-      { x: 13.75, w: 0.91, sill: 0.35, h: 1.80, mullions: 0, transom: 0.437, opening: { type: 'tilt', pane: 'upper', sign: ['W2', 'top tilts in'] } },    // W2 Kitchen (1800x910 Tilt&Turn Rev04!)
+      { x: 10.44, w: 0.91, sill: 0.35, h: 1.80, mullions: 0, transom: 0, opening: { type: 'tilt', sign: ['W3', 'top tilts in'] } },    // W3 Laundry (1800x910 Tilt&Turn, one undivided pane per owner) — fully WEST of the laundry|pantry wall (x 11.48), per PD26221-05
+      { x: 13.75, w: 0.91, sill: 0.35, h: 1.80, mullions: 0, transom: 0, opening: { type: 'tilt', turn: true, sign: ['W2', 'tilts or swings in'] } },    // W2 Kitchen (1800x910 Tilt&Turn Rev04, one undivided pane per owner; also swings open on the right)
       { x: 15.85, w: 3.01, sill: 0.02, h: 2.10, mullions: 1, transom: 0, opening: { type: 'slide', sign: ['W1', 'slides north-east'] } },    // W1 Dining Sliding Door (2100x3010)
     ];
 
