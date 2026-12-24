@@ -1273,7 +1273,7 @@ export function buildHouse(textures, lighting) {
       addSwitch('Walk-in robe', 2.36, -3.941, south); // master side of the nib: shelves fill the plan's spot
       addSwitch('Ensuite', 1.32, -4.063, north);
       addSwitch('Bathroom', 5.68, -5.063, north);
-      addSwitch('Powder room', 8.671, -6.24, west);
+      addSwitch('Powder room', 8.72, -5.059, north); // beside the door handle, not across the room as drawn (owner)
       addSwitch('Office', 10.84, -5.059, north);
       addSwitch('Bedroom 2', 5.45, -3.941, south); // hall wall beside the door: the model has no robe end walls
       addSwitch('Bedroom 3', 7.88, -3.941, south);
