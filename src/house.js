@@ -1268,8 +1268,7 @@ export function buildHouse(textures, lighting) {
       addSwitch('Garage', 3.72, -8.153, north, { floor: 0.60 });
       addSwitch('Stairs top', 3.649, -7.29, east, { twoWay: true, floor: 0.56 });
       addSwitch('Stairs and hall', 5.14, -4.941, south, two);
-      addSwitch('Master', 3.533, -3.86, west);
-      addSwitch('Walk-in robe', 2.36, -3.941, south); // master side of the nib: shelves fill the plan's spot
+      addSwitch('Master and walk-in robe', 3.533, -3.86, west, { gangs: 2 }); // one double plate by Door 7 (owner)
       addSwitch('Ensuite', 1.32, -4.063, north);
       addSwitch('Bathroom', 5.68, -5.063, north);
       addSwitch('Powder room', 8.72, -5.059, north); // beside the door handle, not across the room as drawn (owner)
