@@ -1152,11 +1152,12 @@ export function buildHouse(textures, lighting) {
     door13Leaf = addBox(0.06, 2.04, 0.86, 0.04, 0.56 + 1.02, -12.64, matGarageDoor);
   }
 
-  // Livability audit item 1: three additional double garage GPOs.
+  // Garage power (owner): four double GPOs in place of the plan's four plus three extras.
+  // The EV charger is hard-wired on its own circuit (energyIdeas.js).
   // Indicative rough-in locations; heights reference the +0.56 garage FFL.
   {
     const electrical = new THREE.Group();
-    electrical.name = 'Garage_Additional_Double_GPOs';
+    electrical.name = 'Garage_Double_GPOs';
     const plateMat = new THREE.MeshStandardMaterial({ color: 0xf0eeea, roughness: 0.48 });
     const slotMat = new THREE.MeshStandardMaterial({ color: 0x25272a, roughness: 0.85 });
     const switchMat = new THREE.MeshStandardMaterial({ color: 0xd8d7d2, roughness: 0.55 });
@@ -1190,14 +1191,11 @@ export function buildHouse(textures, lighting) {
     const planOutlets = new THREE.Group();
     planOutlets.name = 'PD26221_16_Rev04_Double_GPOs';
     // Owner changes to the plan: entry bench and breakfast bar end outlets removed,
-    // kitchen bench outlets moved out to the ends of the bench, bath outlet moved to the vanity's left.
+    // garage outlets replaced by the four below, kitchen bench outlets moved out to the ends of the bench, bath outlet moved to the vanity's left.
     // Positions follow the double-outlet semicircles, including paired symbols
     // on opposite faces. Mounting heights are illustrative where unspecified.
     const east = Math.PI / 2, west = -east, north = Math.PI, south = 0;
     const locations = [
-      ['Garage side door', 0.228, -13.1, east],
-      ['Garage bench', 0.228, -8.48, east, 1.10],
-      ['Garage end wall', 5.75, -13.902, south],
       ['Ensuite vanity', 1.711, -4.35, west, 1.10], // right side of vanity, proud of wall tile
       ['Stair landing', 4.827, -6.53, west],
       ['Bath vanity', 4.949, -5.16, east, 1.10], // owner: left of the vanity, proud of wall tile
@@ -1233,7 +1231,7 @@ export function buildHouse(textures, lighting) {
       ['Dining east wall near Kamado', 19.32, -0.228, north, 0.30],  // Inside face of east/deck wall northern pier behind Kamado
     ];
     for (const [room, x, z, facing, height = 0.30] of locations) {
-      const floor = room.startsWith('Garage') || room === 'Stair landing' ? 0.56 : FFL;
+      const floor = room === 'Stair landing' ? 0.56 : FFL;
       addDoubleGPO('GPO_' + room, x, z, height, facing, room, floor, true);
     }
     // ---------------------------------------------------------------
@@ -1346,17 +1344,17 @@ export function buildHouse(textures, lighting) {
       group.add(svc);
     }
 
-    // Fourth garage symbol sits on the overhead door track in the RCP.
-    const overhead = addDoubleGPO('GPO_Garage_overhead', 4.76, -8.44, 2.39, 0,
-      'Garage door track', 0.56, true);
-    overhead.rotation.x = Math.PI / 2;
     group.add(planOutlets);
-    // NW wall inside face z=-13.91: accessible above/alongside a future freezer.
-    addDoubleGPO('Garage_GPO_Freezer', 1.40, -13.895, 1.20, 0, 'Freezer / spare appliance');
-    // SW wall inside face x=0.22: clear of Door 13 at z=-13.10..-12.18.
-    addDoubleGPO('Garage_GPO_Tool_Bike_Charging', 0.235, -10.70, 1.10, Math.PI / 2, 'Tool and e-bike chargers');
-    // Garage side of dividing wall, east of Door 6 and clear of the vehicle door pier.
-    addDoubleGPO('Garage_GPO_Beside_Door_6', 5.30, -8.165, 1.10, Math.PI, 'General purpose / cleaning beside Door 6');
+    // 1. Ceiling, centred on the roller door and about 3 m in, where the opener motor hangs.
+    const opener = addDoubleGPO('Garage_GPO_Door_Opener', 3.20, -11.085, 2.353, 0, 'Roller door opener / camera');
+    opener.rotation.x = Math.PI / 2;
+    roofGroup.add(opener); // hides with the ceiling
+    // 2. NW wall in the corner by Door 13: reachable above a chest freezer, bikes park alongside.
+    addDoubleGPO('Garage_GPO_Freezer_EBike', 1.40, -13.895, 1.20, 0, 'Freezer / e-bike charging');
+    // 3. SW wall inside the plan's long cupboard (z -11.7..-8.1), at the end nearest Door 13.
+    addDoubleGPO('Garage_GPO_Cupboard', 0.235, -11.30, 1.10, Math.PI / 2, 'Tool batteries / stick vacuum');
+    // 4. Dividing wall between Door 6 and the roller door, closest to the car and driveway.
+    addDoubleGPO('Garage_GPO_Beside_Door_6', 5.30, -8.165, 1.10, Math.PI, 'Car vacuum / tyre pump / pressure washer');
     group.add(electrical);
   }
 
