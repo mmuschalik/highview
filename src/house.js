@@ -1190,7 +1190,7 @@ export function buildHouse(textures, lighting) {
     const FFL = 0.06; // finished floor surface in the house
     const planOutlets = new THREE.Group();
     planOutlets.name = 'PD26221_16_Rev04_Double_GPOs';
-    // Owner changes to the plan: entry bench and breakfast bar end outlets removed,
+    // Owner changes to the plan: entry bench, breakfast bar end and powder room outlets removed,
     // garage outlets replaced by the four below, kitchen bench outlets moved out to the ends of the bench, bath outlet moved to the vanity's left.
     // Positions follow the double-outlet semicircles, including paired symbols
     // on opposite faces. Mounting heights are illustrative where unspecified.
@@ -1199,7 +1199,6 @@ export function buildHouse(textures, lighting) {
       ['Ensuite vanity', 1.711, -4.35, west, 1.10], // right side of vanity, proud of wall tile
       ['Stair landing', 4.827, -6.53, west],
       ['Bath vanity', 4.949, -5.16, east, 1.10], // owner: left of the vanity, proud of wall tile
-      ['Powder room', 9.05, -5.77, south, 1.10], // on PWDR basin nook north wall (clear of Door 4 doorway!)
       ['Office hall wall', 11.32, -5.053, north],
       ['Office east wall', 13.09, -6.34, west],
       ['Office floor lamp', 12.50, -7.926, south, 0.30], // Double GPO @ 300mm AFFL on north wall right beside Office floor lamp
