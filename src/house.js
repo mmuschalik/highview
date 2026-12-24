@@ -1281,7 +1281,8 @@ export function buildHouse(textures, lighting) {
       addSwitch('Deck door, bench side', 15.85 - 0.10, -0.226, north, ['Dining pendant', '~ Deck']);
       // Hall and garage steps
       addSwitch('Hall by main bath, stair side', 4.821, -5.07, west, ['2 Hall, 3 downlights', '2 Downlight near garage']);
-      addSwitch('Garage steps', 3.649, -7.29, east, ['2 Downlight near garage'], { floor: 0.56 });
+      // on the handle side of Door 6, not behind its open leaf (owner)
+      addSwitch('Garage steps', 4.821, -7.60, west, ['2 Downlight near garage'], { floor: 0.56 });
       addSwitch('Garage', 3.72, -8.153, north, ['Garage'], { floor: 0.60 });
       // Bedrooms and office
       addSwitch('Master door', 3.533, -3.86, west, ['~2 Pendants', '2 Downlights', 'Walk-in robe']);
