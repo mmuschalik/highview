@@ -56,13 +56,14 @@ export function buildHouse(textures, lighting) {
   group.userData.setDoorsOpen = setDoorsOpen;
 
   // Opening sashes per the elevations (sheets 08/09) and window schedule (sheet 06).
-  const windowSashes = [], windowSigns = [];
+  const windowSashes = [], windowSigns = [], windowBlinds = [];
   group.userData.windows = {
     open: false,
     setOpen(open) {
       this.open = open;
       for (const move of windowSashes) move(open);
       for (const sign of windowSigns) sign.visible = open;
+      for (const blind of windowBlinds) blind.visible = !open;
     },
   };
 
@@ -693,6 +694,7 @@ export function buildHouse(textures, lighting) {
       const bRail = new THREE.Mesh(new THREE.BoxGeometry(w - ft * 2.1, 0.016, 0.014), matFrame);
       bRail.position.set(w / 2, h - ft - blindDrop, -0.062);
       blindParent.add(bRail);
+      windowBlinds.push(blind, bRail); // hidden while the windows are open (owner)
       if (blindParent === sash) for (const m of [blind, bRail]) m.position.sub(sash.position);
     }
 
