@@ -1235,7 +1235,7 @@ export function buildHouse(textures, lighting) {
     }
     // ---------------------------------------------------------------
     // Light switches (owner layout, replacing PD26221-16): one plate where you walk past rather than
-    // one per room, 1100 mm above the floor to the centre. Each entry lists its buttons from the top;
+    // one per room, 1100 mm above the floor to the centre. Each entry lists its buttons from the top (four: two by two, row by row);
     // '~' marks a rotary dimmer, '2' a light that also works from another plate.
     // Display only: they do not switch the lights.
     // ---------------------------------------------------------------
@@ -1250,29 +1250,30 @@ export function buildHouse(textures, lighting) {
         g.position.set(x, floor + height, z);
         g.rotation.y = facing;
         g.userData = { purpose: name, heightAFFL: height, buttons };
-        const part = (geometry, y, pz, mat) => {
+        const part = (geometry, y, pz, mat, x = 0) => {
           const m = new THREE.Mesh(geometry, mat);
-          m.position.set(0, y, pz);
+          m.position.set(x, y, pz);
           m.receiveShadow = true;
           g.add(m);
         };
         part(new THREE.BoxGeometry(0.076, 0.116, 0.012), 0, 0, plateMat);
         buttons.forEach((button, i) => {
-          const y = ((buttons.length - 1) / 2 - i) * 0.032;
+          const grid = buttons.length === 4;
+          const y = grid ? (i < 2 ? 0.018 : -0.018) : ((buttons.length - 1) / 2 - i) * 0.032;
+          const x = grid ? (i % 2 ? 0.017 : -0.017) : 0;
           if (button.startsWith('~')) {
-            part(dial, y, 0.012, switchMat);
-            part(new THREE.BoxGeometry(0.002, 0.008, 0.001), y + 0.005, 0.0183, slotMat);
+            part(dial, y, 0.012, switchMat, x);
+            part(new THREE.BoxGeometry(0.002, 0.008, 0.001), y + 0.005, 0.0183, slotMat, x);
           } else {
-            part(new THREE.BoxGeometry(0.026, 0.024, 0.002), y, 0.0065, slotMat);
-            part(new THREE.BoxGeometry(0.022, 0.020, 0.005), y, 0.0085, switchMat);
+            part(new THREE.BoxGeometry(0.026, 0.024, 0.002), y, 0.0065, slotMat, x);
+            part(new THREE.BoxGeometry(0.022, 0.020, 0.005), y, 0.0085, switchMat, x);
           }
         });
         switches.add(g);
       };
       // Kitchen, living and entrance
       addSwitch('Front door', 13.74, -6.17, south, ['Entrance lamp', 'Outside pillar lights']);
-      addSwitch('Hall end by kitchen', 12.95, -4.941, south, ['2 Hall', 'Kitchen downlights', 'Living downlights']);
-      addSwitch('Kitchen by the sink', 15.12, -0.226, north, ['Island pendant', 'Cupboard LED', 'Island LED']);
+      addSwitch('Hall end by kitchen', 12.95, -4.941, south, ['2 Hall', 'Kitchen downlights', 'Island pendant and LED', 'Living downlights']);
       addSwitch('Deck door', 15.79, -0.226, north, ['Dining pendant', '~ Living wall lights', '~ Deck']);
       // Hall and garage steps
       addSwitch('Hall by main bath', 5.14, -4.941, south, ['2 Hall', '2 Garage steps']);
@@ -1391,6 +1392,8 @@ export function buildHouse(textures, lighting) {
         const s = mount('LED_Strip_Kitchen', 13.55, 1.685, -2.02 + dz, 0, '24V under-cabinet LED');
         box(s, 0.012, 0.008, 0.55, 0, 0, 0, ledMat);
       }
+      // Touch-free sensor for those strips, under the front edge at the deck end (owner: no wall switch).
+      box(mount('LED_Sensor_Kitchen', 13.50, 1.686, -1.30, 0, 'Wave sensor for the cupboard LED'), 0.03, 0.008, 0.03, 0, 0, 0, darkMat);
       for (const height of shelfHeights) {
         const strip = mount('LED_Strip_WIP', 11.82, height - shelfThickness/2 - 0.001, -2.25, 0, '24V under-shelf LED');
         box(strip, 0.012, 0.003, 1.88, 0, 0, 0, ledMat);
