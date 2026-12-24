@@ -2739,12 +2739,12 @@ export function buildHouse(textures, lighting) {
     }
     // Japandi oatmeal-linen L-shaped modular sofa facing the TV under W9 (-Z).
     // Keep the window end fixed. The 2.55 m run leaves 1.07 m lateral
-    // clearance to the peninsula and a diagonal gap of 1.17 m at the turn.
+    // clearance to the peninsula and a diagonal gap of 1.10 m at the turn.
     {
-      // Whole sofa set 300 mm back from the TV (owner); 0.88 m stays clear to the dining table.
+      // Whole sofa set 500 mm back from the TV (owner); 0.67 m stays clear to the dining table.
       const sofa = new THREE.Group();
       sofa.name = 'Living_Sofa';
-      sofa.position.z = 0.30;
+      sofa.position.z = 0.50;
       group.add(sofa);
       const {oatmeal:matSofa, seat:matSofaCushion} = sofaFinishes(sofa, warmSkyFill);
       const soft = (w, h, d, x, y, z, mat, r = 0.04) => {
