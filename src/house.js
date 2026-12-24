@@ -1234,59 +1234,64 @@ export function buildHouse(textures, lighting) {
       addDoubleGPO('GPO_' + room, x, z, height, facing, room, floor, true);
     }
     // ---------------------------------------------------------------
-    // Light switches: the 17 on PD26221-16 Rev04, 1100 mm above the floor to the centre (owner),
-    // moved only where a door or joinery in the model needs it. An orange edge marks a proposal
-    // that is not on the plan. Display only: they do not switch the lights.
+    // Light switches (owner layout, replacing PD26221-16): one plate where you walk past rather than
+    // one per room, 1100 mm above the floor to the centre. Each entry lists its buttons from the top;
+    // '~' marks a rotary dimmer, '2' a light that also works from another plate.
+    // Display only: they do not switch the lights.
     // ---------------------------------------------------------------
     {
       const switches = new THREE.Group();
       switches.name = 'Light_Switches';
-      const proposedMat = new THREE.MeshStandardMaterial({ color: 0xe89b52, roughness: 0.5 });
       const HEIGHT = 1.10;
-      const addSwitch = (name, x, z, facing, { gangs = 1, floor = FFL, twoWay = false, proposed = false, height = HEIGHT } = {}) => {
+      const dial = new THREE.CylinderGeometry(0.0115, 0.0125, 0.012, 24).rotateX(Math.PI / 2);
+      const addSwitch = (name, x, z, facing, buttons, { floor = FFL, height = HEIGHT } = {}) => {
         const g = new THREE.Group();
         g.name = 'Switch_' + name.replace(/\W+/g, '_');
         g.position.set(x, floor + height, z);
         g.rotation.y = facing;
-        g.userData = { purpose: name, heightAFFL: height, gangs, twoWay, proposed };
-        const part = (w, h, d, y, pz, mat) => {
-          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        g.userData = { purpose: name, heightAFFL: height, buttons };
+        const part = (geometry, y, pz, mat) => {
+          const m = new THREE.Mesh(geometry, mat);
           m.position.set(0, y, pz);
           m.receiveShadow = true;
           g.add(m);
         };
-        if (proposed) part(0.088, 0.128, 0.008, 0, 0, proposedMat);
-        part(0.076, 0.116, 0.012, 0, 0, plateMat);
-        for (let i = 0; i < gangs; i++) {
-          const y = ((gangs - 1) / 2 - i) * 0.032;
-          part(0.026, 0.024, 0.002, y, 0.0065, slotMat);
-          part(0.022, 0.020, 0.005, y, 0.0085, switchMat);
-        }
+        part(new THREE.BoxGeometry(0.076, 0.116, 0.012), 0, 0, plateMat);
+        buttons.forEach((button, i) => {
+          const y = ((buttons.length - 1) / 2 - i) * 0.032;
+          if (button.startsWith('~')) {
+            part(dial, y, 0.012, switchMat);
+            part(new THREE.BoxGeometry(0.002, 0.008, 0.001), y + 0.005, 0.0183, slotMat);
+          } else {
+            part(new THREE.BoxGeometry(0.026, 0.024, 0.002), y, 0.0065, slotMat);
+            part(new THREE.BoxGeometry(0.022, 0.020, 0.005), y, 0.0085, switchMat);
+          }
+        });
         switches.add(g);
       };
-      const two = { twoWay: true }, extra = { proposed: true };
-      addSwitch('Garage', 3.72, -8.153, north, { floor: 0.60 });
-      addSwitch('Stairs top', 3.649, -7.29, east, { twoWay: true, floor: 0.56 });
-      addSwitch('Stairs and hall', 5.14, -4.941, south, two);
-      addSwitch('Master and walk-in robe', 3.533, -3.86, west, { gangs: 2 }); // one double plate by Door 7 (owner)
-      addSwitch('Ensuite', 1.32, -4.063, north);
-      addSwitch('Bathroom', 5.68, -5.063, north);
-      addSwitch('Powder room', 8.72, -5.059, north); // beside the door handle, not across the room as drawn (owner)
-      addSwitch('Office', 10.84, -5.059, north);
-      addSwitch('Bedroom 2', 5.45, -3.941, south); // hall wall beside the door: the model has no robe end walls
-      addSwitch('Bedroom 3', 7.88, -3.941, south);
-      addSwitch('Laundry and pantry, hall end', 11.421, -2.84, west, two);
-      addSwitch('Laundry and pantry, kitchen end', 13.098, -1.35, west, two);
-      // The plan groups these three where the hall meets the kitchen, now behind the entry mirror:
-      // hall on the hall wall at that end, the other two beside the front door.
-      addSwitch('Hall', 12.95, -4.941, south, two);
-      addSwitch('Kitchen', 13.55, -6.17, south, two);
-      addSwitch('Living and dining', 13.64, -6.17, south, two);
-      addSwitch('Living and dining, deck door', 15.79, -0.226, north, two);
-      // Proposals
-      addSwitch('Island pendant, dining pendant, LED strips', 13.45, -6.17, south, { ...extra, gangs: 3 });
-      addSwitch('Front door: porch and garage front lights', 13.74, -6.17, south, { ...extra, gangs: 2 });
-      addSwitch('Deck lights', 15.79, -0.226, north, { ...extra, height: HEIGHT + 0.15 });
+      // Kitchen, living and entrance
+      addSwitch('Front door', 13.74, -6.17, south, ['Entrance lamp', 'Outside pillar lights']);
+      addSwitch('Hall end by kitchen', 12.95, -4.941, south, ['2 Hall', 'Kitchen downlights', 'Living downlights']);
+      addSwitch('Kitchen by the sink', 15.12, -0.226, north, ['Island pendant', 'Cupboard LED', 'Island LED']);
+      addSwitch('Deck door', 15.79, -0.226, north, ['Dining pendant', '~ Living wall lights', '~ Deck']);
+      // Hall and garage steps
+      addSwitch('Hall by main bath', 5.14, -4.941, south, ['2 Hall', '2 Garage steps']);
+      addSwitch('Garage steps', 3.649, -7.29, east, ['2 Garage steps'], { floor: 0.56 });
+      addSwitch('Garage', 3.72, -8.153, north, ['Garage'], { floor: 0.60 });
+      // Bedrooms and office
+      addSwitch('Master door', 3.533, -3.86, west, ['~2 Pendants', '2 Downlights', 'Walk-in robe']);
+      for (const [side, z] of [['left', -0.685], ['right', -3.015]]) { // above each bedside table
+        addSwitch('Master bedside ' + side, 0.228, z, east, ['2 Pendants', '2 Downlights'], { height: 0.89 });
+      }
+      addSwitch('Bedroom 2', 5.45, -3.941, south, ['Downlights', '~ Wall light']);
+      addSwitch('Bedroom 3', 7.88, -3.941, south, ['Downlights', '~ Wall light']);
+      addSwitch('Office', 10.84, -5.059, north, ['~ Downlights', 'Spotlight']);
+      // Wet areas and pantry
+      addSwitch('Ensuite', 1.32, -4.063, north, ['Downlight', 'Shower lights', 'Mirror']);
+      addSwitch('Main bath', 5.68, -5.063, north, ['Downlight', 'Bath and shower lights', 'Wall lights']);
+      addSwitch('Powder room', 8.72, -5.059, north, ['Ceiling light']);
+      addSwitch('Laundry', 11.421, -2.84, west, ['Laundry']);
+      addSwitch('Pantry', 13.098, -1.35, west, ['Pantry']);
       group.add(switches);
     }
     // ---------------------------------------------------------------
@@ -1373,12 +1378,7 @@ export function buildHouse(textures, lighting) {
       const livingCeilY = (mainRoofY(-6.4) + mainRoofY(-0.2)) / 2 - 0.48 - 0.041; // underside at z=-3.30
       addAP('WiFi_AP_Living', 17.20, livingCeilY, -3.30, (10.0 * Math.PI) / 180);
 
-      // 4) 2-way Master switches at both bedsides (bed head on SW wall x=0.22).
-      for (const z of [-3.015, -0.685]) { // above each bedside table (bed centred z -1.85)
-        const sw = mount('Master_2Way_Switch', 0.228, 0.95, z, east, '2-way bedside light switch');
-        box(sw, 0.076, 0.116, 0.012, 0, 0, 0, greyMat);
-        box(sw, 0.03, 0.05, 0.006, 0, 0, 0.008, new THREE.MeshStandardMaterial({ color: 0xe6e5e1 }));
-      }
+      // 4) Master bedside switches: see Light_Switches above.
 
       // 5) Extra GPOs: 2x WIP bench (nib wall east face), robot-vac (Hall STORE), stick-vac (Utility CUP'D).
       addDoubleGPO('GPO_WIP_Bench_1', 11.535, -2.90, 1.10, east, 'WIP bench appliances', FFL);
