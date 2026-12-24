@@ -1274,8 +1274,9 @@ export function buildHouse(textures, lighting) {
       // Kitchen, living and entrance
       addSwitch('Front door', 13.74, -6.17, south, ['Entrance lamp', 'Outside pillar lights']);
       addSwitch('Hall end by kitchen', 12.95, -4.941, south, ['2 Hall', '2 Kitchen downlights', 'Living downlights']);
-      addSwitch('Kitchen under the clock', 15.24, -0.226, north, ['2 Kitchen downlights', 'Island pendant and LED']);
-      addSwitch('Bench, deck side', 15.48, -0.226, north, ['Dining pendant', '~ Living wall lights', '~ Deck']); // one row either side of the bench GPO (owner)
+      // Bench wall between W2 (ends x 14.66) and W1 (starts x 15.85): each plate 100 mm from its window (owner)
+      addSwitch('Kitchen, by the window', 14.66 + 0.10, -0.226, north, ['2 Kitchen downlights', 'Island pendant and LED']);
+      addSwitch('Deck door, bench side', 15.85 - 0.10, -0.226, north, ['Dining pendant', '~ Living wall lights', '~ Deck']);
       // Hall and garage steps
       addSwitch('Hall by main bath', 5.14, -4.941, south, ['2 Hall', '2 Garage steps']);
       addSwitch('Garage steps', 3.649, -7.29, east, ['2 Garage steps'], { floor: 0.56 });
