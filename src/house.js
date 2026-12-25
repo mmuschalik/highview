@@ -1264,8 +1264,8 @@ export function buildHouse(textures, lighting) {
       addSwitch('Master door', 3.533, -3.86, west, ['~ 2 Downlights', 'Walk-in robe']);
       // 2-way with the door only (owner: no 3-way), on the window side, the one further from the door
       addSwitch('Master bedside, window side', 0.228, -0.685, east, ['2 Downlights']); // clear above the lamp shade
-      addSwitch('Bedroom 2', 5.45, -3.941, south, ['Downlights', 'Wall light']);
-      addSwitch('Bedroom 3', 7.88, -3.941, south, ['Downlights', 'Wall light']);
+      addSwitch('Bedroom 2', 5.45, -3.941, south, ['~ Downlights', 'Wall light']);
+      addSwitch('Bedroom 3', 7.88, -3.941, south, ['~ Downlights', 'Wall light']);
       addSwitch('Office', 10.84, -5.059, north, ['Downlights']);
       // Wet areas and pantry
       addSwitch('Ensuite', 1.32, -4.063, north, ['Downlight', 'Shower lights', 'Mirror']);
