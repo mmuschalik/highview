@@ -1284,7 +1284,7 @@ export function buildHouse(textures, lighting) {
       // Bedrooms and office
       addSwitch('Master door', 3.533, -3.86, west, ['~2 Pendants', '2 Downlights', 'Walk-in robe']);
       for (const [side, z] of [['left', -0.685], ['right', -3.015]]) { // above each bedside table
-        addSwitch('Master bedside ' + side, 0.228, z, east, ['2 Pendants', '2 Downlights'], { height: 0.89 });
+        addSwitch('Master bedside ' + side, 0.228, z, east, ['2 Pendants', '2 Downlights']); // clear above the lamp shade
       }
       addSwitch('Bedroom 2', 5.45, -3.941, south, ['Downlights', '~ Wall light']);
       addSwitch('Bedroom 3', 7.88, -3.941, south, ['Downlights', '~ Wall light']);
@@ -2874,9 +2874,23 @@ export function buildHouse(textures, lighting) {
         group.add(m);
         return m;
       };
-      const addBedside = (x, z, dir = 1, width = 0.40, shadeMat = matLampShade) => {
+      const addBedside = (x, z, dir = 1, width = 0.40, shadeMat = matLampShade, large = false) => {
         soft(0.45, 0.42, width, x, floorY + 0.21, z, matDiningTimber, 0.012);
         soft(0.005, 0.01, width - 0.04, x + dir * 0.226, floorY + 0.30, z, matFrame, 0.002); // drawer reveal
+        if (large) { // 560 mm tall: rounded ceramic base and a 310 mm linen shade
+          const top = floorY + 0.42;
+          const profile = [[0, 0], [0.058, 0], [0.066, 0.006], [0.084, 0.05], [0.092, 0.10], [0.088, 0.15],
+            [0.070, 0.20], [0.042, 0.24], [0.022, 0.265], [0.016, 0.30], [0.014, 0.36], [0, 0.36]];
+          const body = new THREE.Mesh(new THREE.LatheGeometry(profile.map((q) => new THREE.Vector2(...q)), 40), matCeramic);
+          body.position.set(x, top, z);
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.155, 0.24, 40, 1, true), shadeMat);
+          drum.position.set(x, top + 0.44, z);
+          body.name = 'Bedside_Lamp_Base';
+          drum.name = 'Bedside_Lamp_Shade';
+          body.castShadow = body.receiveShadow = true;
+          group.add(body, drum);
+          return;
+        }
         const base = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.22, 16), matCeramic);
         base.position.set(x, floorY + 0.42 + 0.11, z);
         group.add(base);
@@ -2925,12 +2939,13 @@ export function buildHouse(textures, lighting) {
       // Slim 300 mm bedside tables with lamps; both stay clear of the Door 8 opening (x 0.70-1.57).
       {
         const shade = matLampShade.clone();
+        shade.side = THREE.DoubleSide;
         lighting?.onMoodChange?.((mood) => {
           shade.emissiveIntensity = mood === 'dusk' ? 0.95 : mood === 'golden' ? 0.6 : 0.2;
         });
         for (const z of [-1.85 - 1.135, -1.85 + 1.135]) {
-          addBedside(0.47, z, 1, 0.30, shade);
-          lighting?.addWarmLight([0.47, floorY + 0.74, z], 0.85, 3.0, 0xffcf98);
+          addBedside(0.47, z, 1, 0.30, shade, true);
+          lighting?.addWarmLight([0.47, floorY + 0.86, z], 0.85, 3.0, 0xffcf98);
         }
       }
       // Bed 2 keeps the king single and study desk.
