@@ -1288,7 +1288,7 @@ export function buildHouse(textures, lighting) {
       }
       addSwitch('Bedroom 2', 5.45, -3.941, south, ['Downlights', '~ Wall light']);
       addSwitch('Bedroom 3', 7.88, -3.941, south, ['Downlights', '~ Wall light']);
-      addSwitch('Office', 10.84, -5.059, north, ['~ Downlights', 'Spotlight']);
+      addSwitch('Office', 10.84, -5.059, north, ['Downlights']);
       // Wet areas and pantry
       addSwitch('Ensuite', 1.32, -4.063, north, ['Downlight', 'Shower lights', 'Mirror']);
       addSwitch('Main bath', 5.68, -5.063, north, ['Downlight', 'Bath and shower lights', 'Wall lights']);
