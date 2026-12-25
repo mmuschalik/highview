@@ -185,8 +185,9 @@ function stoolSeat() {
 }
 
 /** Counter stools after the owner's kitchen concept: oak seat 650 mm high on a slim black steel frame. */
-export function addBarStools(group, wood, steel, x, places) {
-  const top = 0.615, foot = 0.21, parts = [];
+/** places: [z, turn, x?]. Seats face local -x; `back` adds a low curved backrest behind the sitter. */
+export function addBarStools(group, wood, steel, x, places, { seatHeight = 0.65, floor = 0.06, back = false } = {}) {
+  const top = seatHeight-0.035, foot = seatHeight-0.44, parts = [];
   const leg = (sx,sz,y) => { // splayed: wider at the floor than under the seat
     const k = 1-y/top;
     return [0.012+sx*(0.082+0.072*k), y, sz*(0.128+0.062*k)];
@@ -201,15 +202,25 @@ export function addBarStools(group, wood, steel, x, places) {
     const [px,,pz] = leg(sx,sz,0);
     parts.push(pad.translate(px,0.004,pz));
   });
+  let backrest;
+  if (back) {
+    const h = seatHeight+0.21;
+    for (const side of [-1,1]) parts.push(rod([0.094,top,side*0.128],[0.196,h,side*0.135],0.0075,0.0075));
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0.145,0,-0.215),new THREE.Vector3(0.245,0,0),new THREE.Vector3(0.145,0,0.215));
+    backrest = new THREE.TubeGeometry(curve,32,0.013,12,false);
+    const caps = [-0.215,0.215].map(z => new THREE.SphereGeometry(0.013,12,8).translate(0.145,0,z));
+    backrest = mergeGeometries([backrest,...caps]).scale(1,3,1).translate(0,h,0);
+  }
   const frame = mergeGeometries(parts);
   parts.forEach(g=>g.dispose());
   const seat = stoolSeat();
-  places.forEach(([z,turn]) => {
+  places.forEach(([z,turn,ownX]) => {
     const stool = new THREE.Group();
     stool.name = 'Bar stool';
     mesh(stool,frame,steel,0,0,0);
-    mesh(stool,seat,wood,0,0.65,0);
-    stool.position.set(x,0.06,z);
+    mesh(stool,seat,wood,0,seatHeight,0);
+    if (backrest) mesh(stool,backrest,wood,0,0,0);
+    stool.position.set(ownX ?? x,floor,z);
     stool.rotation.y = turn;
     group.add(stool);
   });

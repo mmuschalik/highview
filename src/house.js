@@ -3805,6 +3805,28 @@ export function buildHouse(textures, lighting) {
       group.add(bbq);
     }
 
+    // Outdoor bar along the outer balustrade, facing the view, with two bar chairs (owner)
+    {
+      // between the roof post at x 16.55 and the BBQ, which keeps 1.1 m of standing room
+      const barX = 17.35, barZ = 2.02, barW = 1.40, barD = 0.36, barH = 1.05;
+      const top = new THREE.Mesh(new RoundedBoxGeometry(barW, 0.036, barD, 2, 0.006), matTimber);
+      top.name = 'Deck_Bar';
+      top.position.set(barX, deckY + barH - 0.018, barZ);
+      top.castShadow = top.receiveShadow = true;
+      group.add(top);
+      const legH = barH - 0.036;
+      for (const side of [-1, 1]) {
+        const lx = barX + side * (barW / 2 - 0.08);
+        for (const dz of [-0.13, 0.13]) addBox(0.035, legH, 0.035, lx, deckY + legH / 2, barZ + dz, matFrame);
+        addBox(0.035, 0.035, 0.225, lx, deckY + legH - 0.0175, barZ, matFrame);
+        addBox(0.035, 0.035, 0.225, lx, deckY + 0.0175, barZ, matFrame);
+      }
+      addBox(barW - 0.195, 0.035, 0.035, barX, deckY + legH - 0.0175, barZ + 0.13, matFrame);
+      addBarStools(group, matTimber, matFrame, barX,
+        [[1.70, Math.PI / 2 + 0.06, barX - 0.32], [1.68, Math.PI / 2 - 0.09, barX + 0.32]],
+        { seatHeight: 0.75, floor: deckY, back: true });
+    }
+
     // Outdoor Lounge Couch (3-seater timber-frame + warm linen cushions) tucked neatly in the covered west nook (x=13.45..15.60)
     // Backed against the SE house wall (z=0.56) facing out through the crystal-clear glass balustrade!
     {
