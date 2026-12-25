@@ -59,7 +59,7 @@ export function buildHouse(textures, lighting) {
   group.userData.setDoorsOpen = setDoorsOpen;
 
   // Opening sashes per the elevations (sheets 08/09) and window schedule (sheet 06).
-  const windowSashes = [], windowSigns = [], windowBlinds = [];
+  const windowSashes = [], windowSigns = [];
   group.userData.windows = {
     open: false,
     swing: [], // tilt-and-turn windows ('W2', 'W3') that swing in from the side instead of tilting
@@ -68,7 +68,6 @@ export function buildHouse(textures, lighting) {
       this.swing = open ? swing : [];
       for (const move of windowSashes) move(open, this.swing);
       for (const sign of windowSigns) sign.visible = open;
-      for (const blind of windowBlinds) blind.visible = !open;
     },
   };
 
@@ -175,13 +174,6 @@ export function buildHouse(textures, lighting) {
     metalness: 0.42,
   });
 
-  // Warm linen interior roller blind fabric (subtle architectural softness behind glazing)
-  const matBlindFabric = new THREE.MeshStandardMaterial({
-    color: 0xd8d1c5,
-    roughness: 0.92,
-    metalness: 0.0,
-    side: THREE.DoubleSide,
-  });
 
   const matPlinth = new THREE.MeshStandardMaterial({
     map: textures.besserBlock.map,
@@ -699,20 +691,6 @@ export function buildHouse(textures, lighting) {
     headFlash.castShadow = true;
     headFlash.receiveShadow = true;
     wg.add(headFlash);
-
-    // Subtle interior linen roller blind (rolled neatly at top ~14% on standard rectangular windows)
-    if (Math.abs(rakedSlope) < 0.01 && h >= 1.15 && w >= 0.85) {
-      const blindDrop = Math.min(0.24, h * 0.14);
-      const blind = new THREE.Mesh(new THREE.PlaneGeometry(w - ft * 2.2, blindDrop), matBlindFabric);
-      blind.position.set(w / 2, h - ft - blindDrop / 2, -0.062);
-      const blindParent = type === 'tilt' ? sash : wg; // a tilting sash carries its own blind
-      blindParent.add(blind);
-      const bRail = new THREE.Mesh(new THREE.BoxGeometry(w - ft * 2.1, 0.016, 0.014), matFrame);
-      bRail.position.set(w / 2, h - ft - blindDrop, -0.062);
-      blindParent.add(bRail);
-      windowBlinds.push(blind, bRail); // hidden while the windows are open (owner)
-      if (blindParent === sash) for (const m of [blind, bRail]) m.position.sub(sash.position);
-    }
 
     group.add(wg);
     return glass;
