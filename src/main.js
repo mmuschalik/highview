@@ -699,6 +699,10 @@ const initCam = params.get('cam') || 'entry';
 const initMood = params.get('mood') || 'golden';
 if (params.get('skirt') === 'open') skirtOpen = true;
 if (params.get('structure') === '1') structureOnly = true;
+// Preview without the oak entry screen: ?screen=0
+if (params.get('screen') === '0') {
+  house.traverse((o) => { if (o.name === 'Entry oak batten') o.visible = false; });
+}
 if (params.get('labels') === '1') labelsVisible = true;
 
 if (initMood !== 'golden') {
