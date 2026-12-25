@@ -1210,7 +1210,7 @@ export function buildHouse(textures, lighting) {
       ['Bedroom 3 shared bedside', 6.735, -0.46, east],
       ['Bedroom 3 door-side bedside', 6.735, -2.68, east],
       ['Bedroom 3 opposite wall', 9.717, -0.46, west],
-      ['Hall', 10.08, -4.053, north],
+      ['Hall', 8.145, -4.053, north], // owner: on the Bed 3 wall, straight opposite the powder room door
       ['HRV cupboard', 9.823, -3.44, east, 1.50],
       ['Laundry dryer 1', 9.823, -2.39, east, 1.10],
       ['Laundry dryer 2', 9.823, -2.09, east, 1.10],
