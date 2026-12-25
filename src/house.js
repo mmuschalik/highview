@@ -21,7 +21,7 @@ import { terrainHeight, mainRoofY, mainWallTopY, garageRoofY } from './terrain.j
  * - Clean recessed entry portico with no floating lintel bar
  */
 // Ensuite highlight window W7, bottom of the opening in world y (floor is y 0.06)
-const W7_SILL = 1.81;
+const W7_SILL = 1.65;
 
 export function buildHouse(textures, lighting) {
   const group = new THREE.Group();
@@ -1120,7 +1120,7 @@ export function buildHouse(textures, lighting) {
     sw.closePath();
 
     // PD26221-05/06/09 Rev04 SW Gable Wall openings:
-    //   - W7 (1510W x 600H fixed highlight window in Ensuite, u = 5.25..6.76, raised by the owner: sill 1.75 m above FFL)
+    //   - W7 (1510W x 600H fixed highlight window in Ensuite, u = 5.25..6.76, sill 1.59 m above FFL)
     //   - Door 13 (920W x 2100H external solid door into Garage, u = 12.18..13.10, sill 0.56)
     const w7Hole = new THREE.Path();
     w7Hole.moveTo(5.25, W7_SILL);
@@ -1140,7 +1140,7 @@ export function buildHouse(textures, lighting) {
 
     // SW Elevation -> James Hardie Scyon EasyLap Dark Grey/Charcoal (per PD26221-09 South-Western Elevation!)
     addExtrudedWall(sw, 0.22, matEasyLapDark, [0.0, 0, 0], Math.PI / 2, 'front');
-    // Clear glass (owner): the 1.75 m sill above the floor gives the privacy
+    // Clear glass (owner): the 1.59 m sill above the floor gives the privacy
     addWindowFrame(0.11, W7_SILL, -5.25, 1.51, 0.60, Math.PI / 2, 0, 0, 0, { sign: ['W7', 'fixed'] });
     // Door 13 solid composite external door leaf & frame on SW garage wall (opens in Walk-In mode!)
     addBox(0.12, 2.12, 0.05, 0.08, 0.56 + 1.06, -12.19, matFrame);
