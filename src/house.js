@@ -20,6 +20,9 @@ import { terrainHeight, mainRoofY, mainWallTopY, garageRoofY } from './terrain.j
  * - Warm 2700K golden-hour interior glow visible through every window (including W1!) + Fresnel sky reflections
  * - Clean recessed entry portico with no floating lintel bar
  */
+// Ensuite highlight window W7, bottom of the opening in world y (floor is y 0.06)
+const W7_SILL = 1.81;
+
 export function buildHouse(textures, lighting) {
   const group = new THREE.Group();
   group.name = 'House_6_Highview_Court';
@@ -1117,13 +1120,13 @@ export function buildHouse(textures, lighting) {
     sw.closePath();
 
     // PD26221-05/06/09 Rev04 SW Gable Wall openings:
-    //   - W7 (1510W x 600H fixed highlight window in Ensuite, u = 5.25..6.76, sill 1.65)
+    //   - W7 (1510W x 600H fixed highlight window in Ensuite, u = 5.25..6.76, raised by the owner: sill 1.75 m above FFL)
     //   - Door 13 (920W x 2100H external solid door into Garage, u = 12.18..13.10, sill 0.56)
     const w7Hole = new THREE.Path();
-    w7Hole.moveTo(5.25, 1.65);
-    w7Hole.lineTo(5.25 + 1.51, 1.65);
-    w7Hole.lineTo(5.25 + 1.51, 1.65 + 0.60);
-    w7Hole.lineTo(5.25, 1.65 + 0.60);
+    w7Hole.moveTo(5.25, W7_SILL);
+    w7Hole.lineTo(5.25 + 1.51, W7_SILL);
+    w7Hole.lineTo(5.25 + 1.51, W7_SILL + 0.60);
+    w7Hole.lineTo(5.25, W7_SILL + 0.60);
     w7Hole.closePath();
     sw.holes.push(w7Hole);
 
@@ -1137,8 +1140,8 @@ export function buildHouse(textures, lighting) {
 
     // SW Elevation -> James Hardie Scyon EasyLap Dark Grey/Charcoal (per PD26221-09 South-Western Elevation!)
     addExtrudedWall(sw, 0.22, matEasyLapDark, [0.0, 0, 0], Math.PI / 2, 'front');
-    // Clear glass (owner): the 1.59 m sill above the floor gives the privacy
-    addWindowFrame(0.11, 1.65, -5.25, 1.51, 0.60, Math.PI / 2, 0, 0, 0, { sign: ['W7', 'fixed'] });
+    // Clear glass (owner): the 1.75 m sill above the floor gives the privacy
+    addWindowFrame(0.11, W7_SILL, -5.25, 1.51, 0.60, Math.PI / 2, 0, 0, 0, { sign: ['W7', 'fixed'] });
     // Door 13 solid composite external door leaf & frame on SW garage wall (opens in Walk-In mode!)
     addBox(0.12, 2.12, 0.05, 0.08, 0.56 + 1.06, -12.19, matFrame);
     addBox(0.12, 2.12, 0.05, 0.08, 0.56 + 1.06, -13.09, matFrame);
@@ -2412,8 +2415,8 @@ export function buildHouse(textures, lighting) {
       wallTileZ(-7.926, 0.22, 1.725);              // NW wall (shower) — full
       wallTileX(1.721, -7.93, -4.055);             // East wall (shower, WC, vanity) — full
       wallTileX(0.224, -7.93, -6.76);              // SW wall in shower & up to W7 — full
-      wallTileX(0.224, -6.76, -5.25, 1.65);        // SW wall below W7 sill (1.65)
-      wallTileX(0.224, -6.76, -5.25, FULL, 2.25);  // SW wall above W7 head (2.25)
+      wallTileX(0.224, -6.76, -5.25, W7_SILL);     // SW wall below W7 sill
+      wallTileX(0.224, -6.76, -5.25, FULL, W7_SILL + 0.60);  // SW wall above W7 head
       wallTileX(0.224, -5.25, -4.055);             // SW wall south of W7 — full
       wallTileZ(-4.059, 1.17, 1.725);              // South wall beside Door 8 — full
 
