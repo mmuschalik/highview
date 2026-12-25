@@ -1260,7 +1260,7 @@ export function buildHouse(textures, lighting) {
       addSwitch('Garage steps', 4.821, -7.60, west, ['2 Downlight near garage'], { floor: 0.56 });
       addSwitch('Garage', 3.72, -8.153, north, ['Garage'], { floor: 0.60 });
       // Bedrooms and office
-      addSwitch('Master door', 3.533, -3.86, west, ['2 Downlights', 'Walk-in robe']);
+      addSwitch('Master door', 3.533, -3.86, west, ['~ 2 Downlights', 'Walk-in robe']);
       for (const [side, z] of [['left', -0.685], ['right', -3.015]]) { // above each bedside table
         addSwitch('Master bedside ' + side, 0.228, z, east, ['2 Downlights']); // clear above the lamp shade
       }
