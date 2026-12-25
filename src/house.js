@@ -1,5 +1,6 @@
 import { sofaFinishes, fabric, mediaWall, palkaWash } from './living.js';
 import { powderVanity } from './powder.js';
+import { curlWallLight } from './curlLight.js';
 import { concealedStripWash, furnishPantry, shelfHeights, shelfThickness } from './pantry.js';
 import { driftVanity, ensuiteTextiles, ceramicWC } from './ensuite.js';
 import { furnishOffice } from './office.js';
@@ -2934,7 +2935,7 @@ export function buildHouse(textures, lighting) {
 
       // Bed 2: 1x About Space Mesa 200 LED Wall Light (200mmL x 90mmH x 80mmD, white aluminium)
       //        on the OTHER (west) side of W5 window (x = 4.015, z = -0.22) at 1900mm AFFL (y = 1.96m)
-      // Bed 3: 1x About Space Palka 240 V2 LED Wall Light (240mmW x 15mmH x 80mmD) on SE window wall near bedhead (2100mm AFFL)
+      // Bed 3: 1x About Space Curl Plaster wall light (315 x 120 x 120, G9 globe) on the same wall near the bedhead
       {
         const matPalkaWhite = new THREE.MeshStandardMaterial({ color: 0xf3f1ec, roughness: 0.40, metalness: 0.12 });
         const matBedWallLED = new THREE.MeshStandardMaterial({
@@ -2976,30 +2977,12 @@ export function buildHouse(textures, lighting) {
           group.add(g);
         }
 
-        // Bed 3: Palka 240 V2 LED Wall Light at x=7.105, SE window wall z=-0.22 (facing -Z), 2100mm AFFL (y=2.16m)
-        {
-          const xPos = 7.105, zWall = -0.22, y = floorY + 2.10;
-          const g = new THREE.Group();
-          g.name = 'Palka_240_Wall_Light_Bed_3';
-          g.position.set(xPos, y, zWall);
-
-          const body = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.015, 0.080, 2, 0.003), matPalkaWhite);
-          body.position.set(0, 0, -0.040);
-          body.castShadow = true;
-          body.receiveShadow = true;
-          g.add(body);
-
-          const diffuser = new THREE.Mesh(new THREE.BoxGeometry(0.216, 0.004, 0.056), matBedWallLED);
-          diffuser.position.set(0, 0.008, -0.040);
-          g.add(diffuser);
-
-          const wash = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.34), matBedWallWash);
-          wash.rotation.y = Math.PI;
-          wash.position.set(0, 0.18, -0.003);
-          g.add(wash);
-
-          group.add(g);
-        }
+        // Bed 3: About Space Curl Plaster wall light (owner), hung upright on the pier beside W4, centre 1800 AFFL
+        const curl = curlWallLight(warmSkyFill);
+        curl.name = 'Curl_Plaster_Wall_Light_Bed_3';
+        curl.position.set(7.105, floorY + 1.80, -0.22);
+        curl.rotation.y = Math.PI; // faces -Z into the room
+        group.add(curl);
       }
       const matRobe = matJapandiCab;
       const addRobe = (name, x0, x1) => {
