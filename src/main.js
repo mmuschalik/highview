@@ -18,7 +18,7 @@ import { buildSiteAndGarden } from './siteAndGarden.js';
 import { buildEnergyIdeas } from './energyIdeas.js';
 import { gardenSeat, seatGround } from './gardenLayout.js';
 import { terrainHeight } from './terrain.js';
-import { spaDeck } from './spaCourt.js';
+import { spaPad } from './spaCourt.js';
 
 const container = document.getElementById('app');
 
@@ -337,8 +337,8 @@ function walkFloorY(x, z) {
   if (x >= 13.15 && x <= 17.15 && z >= -8.25 && z <= -5.75) return 0.0;
   // Rear Deck (-0.02m)
   if (x >= 13.15 && x <= 20.0 && z >= 0.0 && z <= 2.28) return -0.02;
-  // Spa deck outside the master bedroom
-  if (x >= spaDeck.x0 && x <= spaDeck.x1 && z >= spaDeck.z0 && z <= spaDeck.z1) return spaDeck.y;
+  // Spa pad outside the master bedroom
+  if (x >= spaPad.x0 && x <= spaPad.x1 && z >= spaPad.z0 && z <= spaPad.z1) return spaPad.y;
   // Exterior ground / driveway
   if (site.userData.gardenIdeas.group.visible && Math.hypot(x - gardenSeat.x, z - gardenSeat.z) < gardenSeat.r + 1.6) return seatGround(x, z);
   const h = terrainHeight(x, z);

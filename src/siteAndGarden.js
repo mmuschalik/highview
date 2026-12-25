@@ -1966,7 +1966,7 @@ export function buildSiteAndGarden(textures, lighting) {
   }
 
   // =========================================================
-  // 10b. Spa deck and planting outside the master bedroom (owner idea, not on the plans)
+  // 10b. Spa on a plain pad outside the master bedroom (owner idea, not on the plans)
   {
     const spaRng = seededRand(4242);
     const kinds = {
@@ -1974,7 +1974,7 @@ export function buildSiteAndGarden(textures, lighting) {
       purple: [shrubProto, matPurpleFlower], poa: [fescueProto, matPoaBlue],
     };
     buildSpaCourt(group, {
-      timber: matTimber, dark: matFence, stone: matSandstone, led: matWarmLED, firepit: oldFirepit,
+      timber: matTimber, dark: matFence, concrete: matConcrete, stone: matSandstone, firepit: oldFirepit,
       plant(kind, list) {
         const [geo, mat] = kinds[kind];
         const im = new THREE.InstancedMesh(geo, mat, list.length);
