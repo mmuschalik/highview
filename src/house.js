@@ -2783,7 +2783,8 @@ export function buildHouse(textures, lighting) {
 
       // Opposite side wall (SW/west wall, inner tile face x = 0.228): 800mm towel rail + robe hook in Brushed Nickel
       const oppX = 0.228;
-      const railZ = -5.15, railY = 1.08, railLen = 0.80, railProj = 0.075;
+      // Clear of Door 8 fully open (tip about z -4.95) and of the shower door swing (z -6.21) (owner)
+      const railZ = -5.55, railY = 1.08, railLen = 0.80, railProj = 0.075;
       const railBar = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, railLen, 16), matNickel);
       railBar.rotation.x = Math.PI / 2;
       railBar.position.set(oppX + railProj, railY, railZ);

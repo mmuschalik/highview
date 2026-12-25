@@ -93,7 +93,7 @@ export function ensuiteTextiles(parent) {
     const fall = Math.max(0,Math.abs(v)-1/16);
     const ripple = Math.sin(u*23+v)*0.012+Math.cos(u*42)*0.006;
     p.setXYZ(i,0.303+Math.sin(angle)*(0.019+fall*(0.05+ripple*2)),
-      1.08+Math.cos(angle)*0.019-fall*(v>0?1.25:1.05)+ripple*fall,-5.15+u*(0.375+fall*0.08));
+      1.08+Math.cos(angle)*0.019-fall*(v>0?1.25:1.05)+ripple*fall,-5.55+u*(0.375+fall*0.08));
   }
   towel.computeVertexNormals();
   place(parent,towel,linen,0,0,0).name = 'Oatmeal hand towel';
