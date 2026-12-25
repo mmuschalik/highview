@@ -1224,7 +1224,7 @@ export function buildHouse(textures, lighting) {
       ['Living TV 2', 16.94, -6.452, south],
       ['Living behind TV', 17.55, -6.452, south, 1.32],              // Recessed power directly behind wall-mounted 65" TV
       ['Living north wall NW corner', 19.772, -6.08, west, 0.30],    // Router / robot-vac power near NW corner of front/north wall
-      ['Dining east wall near Kamado', 19.32, -0.228, north, 0.30],  // Inside face of east/deck wall northern pier behind Kamado
+      ['Dining east wall near BBQ', 19.32, -0.228, north, 0.30],  // Inside face of east/deck wall northern pier behind the BBQ
     ];
     for (const [room, x, z, facing, height = 0.30] of locations) {
       const floor = room === 'Stair landing' ? 0.56 : FFL;
@@ -3727,44 +3727,82 @@ export function buildHouse(textures, lighting) {
       }
     }
 
-    // Kamado Ceramic BBQ (charcoal-black egg in rolling steel nest with fold-out timber side shelves)
-    // Placed at the North-East end of the deck (x = 19.32, z = 1.05) facing -X along the deck,
-    // clear of the Dining sliding door (W1) opening and venting cleanly out the open NE edge!
+    // Gas BBQ (owner, replacing the charcoal kamado): 3-burner hooded trolley, 1.26 m over the side shelves.
+    // At the open NE end of the deck facing -X, clear of the sliding door (W1).
     {
-      const kx = 19.32;
-      const kz = 1.05;
-      const matKamado = new THREE.MeshStandardMaterial({ color: 0x1b1d20, roughness: 0.28, metalness: 0.22 });
-      const matChrome = new THREE.MeshStandardMaterial({ color: 0xcfd6dc, roughness: 0.22, metalness: 0.88 });
-
-      // Rolling steel nest stand + 4 legs/castors
-      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.04, 20), matFrame);
-      ring.position.set(kx, deckY + 0.36, kz);
-      group.add(ring);
-      for (const [lx, lz] of [[-0.24, -0.24], [0.24, -0.24], [-0.24, 0.24], [0.24, 0.24]]) {
-        addBox(0.032, 0.38, 0.032, kx + lx, deckY + 0.19, kz + lz, matFrame);
+      const bbq = new THREE.Group();
+      bbq.name = 'Gas_BBQ';
+      bbq.position.set(19.42, deckY, 1.05);
+      bbq.rotation.y = -Math.PI / 2; // local +z is the cook's side
+      const matBody = new THREE.MeshStandardMaterial({ color: 0x202225, roughness: 0.5, metalness: 0.35 });
+      const matHood = new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.26, metalness: 0.3 });
+      const matSteel = new THREE.MeshStandardMaterial({ color: 0xb9bec2, roughness: 0.34, metalness: 0.85 });
+      const add = (geometry, mat, x, y, z) => {
+        const m = new THREE.Mesh(geometry, mat);
+        m.position.set(x, y, z);
+        m.castShadow = m.receiveShadow = true;
+        bbq.add(m);
+        return m;
+      };
+      const box = (w, h, d, x, y, z, mat, r = 0.006) => add(new RoundedBoxGeometry(w, h, d, 2, r), mat, x, y, z);
+      const bar = (r, len, x, y, z, mat, axis) => {
+        const g = new THREE.CylinderGeometry(r, r, len, 20);
+        if (axis === 'x') g.rotateZ(Math.PI / 2);
+        if (axis === 'z') g.rotateX(Math.PI / 2);
+        return add(g, mat, x, y, z);
+      };
+      for (const x of [-0.29, 0.29]) for (const z of [-0.19, 0.19]) {
+        bar(0.035, 0.026, x, 0.035, z, matBody, 'x');
+        box(0.03, 0.04, 0.04, x, 0.085, z, matFrame, 0.004);
       }
-      // Ceramic Kamado egg body (lower base + domed lid)
-      const egg = new THREE.Mesh(new THREE.SphereGeometry(0.32, 24, 20), matKamado);
-      egg.scale.set(1.0, 1.28, 1.0);
-      egg.position.set(kx, deckY + 0.72, kz);
-      egg.castShadow = true;
-      egg.receiveShadow = true;
-      group.add(egg);
-      // Stainless lid hinge band + top cast-iron chimney vent cap + front wooden handle + thermometer dial (facing -X!)
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.328, 0.328, 0.032, 24), matChrome);
-      band.position.set(kx, deckY + 0.74, kz);
-      group.add(band);
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.078, 0.08, 16), matFrame);
-      cap.position.set(kx, deckY + 1.15, kz);
-      group.add(cap);
-      addBox(0.04, 0.035, 0.18, kx - 0.35, deckY + 0.78, kz, matTimber); // Front handle facing -X into deck
-      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.015, 16), matChrome);
-      dial.rotation.z = Math.PI / 2;
-      dial.position.set(kx - 0.29, deckY + 0.92, kz);
-      group.add(dial);
-      // Fold-out timber side prep shelves oriented along Z (parallel to NE glass balustrade)
-      addBox(0.38, 0.025, 0.28, kx, deckY + 0.72, kz - 0.44, matTimber);
-      addBox(0.38, 0.025, 0.28, kx, deckY + 0.72, kz + 0.44, matTimber);
+      // Cupboard for the gas bottle, two doors with steel pulls
+      box(0.68, 0.56, 0.46, 0, 0.38, 0, matBody);
+      for (const side of [-1, 1]) {
+        box(0.332, 0.53, 0.016, side * 0.169, 0.38, 0.237, matBody, 0.004);
+        bar(0.006, 0.20, side * 0.035, 0.50, 0.262, matSteel);
+      }
+      // Firebox, sloping control panel and three burner knobs
+      box(0.72, 0.18, 0.50, 0, 0.75, 0, matBody);
+      const panel = new THREE.Group();
+      panel.position.set(0, 0.75, 0.265);
+      panel.rotation.x = -0.22;
+      bbq.add(panel);
+      const face = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.13, 0.03, 2, 0.006), matSteel);
+      face.castShadow = true;
+      panel.add(face);
+      for (const x of [-0.21, 0, 0.21]) {
+        const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.006, 32).rotateX(Math.PI / 2), matBody);
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.03, 32).rotateX(Math.PI / 2), matBody);
+        const mark = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.018, 0.002), matSteel);
+        skirt.position.set(x, 0, 0.018);
+        knob.position.set(x, 0, 0.034);
+        mark.position.set(x, 0.01, 0.05);
+        panel.add(skirt, knob, mark);
+      }
+      // Hood: rounded front, flat back, closed
+      const profile = new THREE.Shape();
+      profile.moveTo(-0.25, 0);
+      profile.lineTo(0.25, 0);
+      profile.lineTo(0.25, 0.08);
+      profile.bezierCurveTo(0.25, 0.22, 0.12, 0.30, -0.04, 0.30);
+      profile.lineTo(-0.19, 0.30);
+      profile.quadraticCurveTo(-0.25, 0.30, -0.25, 0.24);
+      profile.closePath();
+      const hood = new THREE.ExtrudeGeometry(profile, {
+        depth: 0.70, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 3, curveSegments: 24,
+      });
+      hood.translate(0, 0, -0.35).rotateY(-Math.PI / 2);
+      add(hood, matHood, 0, 0.85, 0);
+      bar(0.011, 0.56, 0, 0.945, 0.305, matSteel, 'x');
+      for (const x of [-0.24, 0.24]) bar(0.007, 0.06, x, 0.945, 0.275, matSteel, 'z');
+      const gauge = bar(0.034, 0.012, 0, 1.100, 0.172, matSteel, 'z');
+      gauge.rotation.x = -0.95; // square to the curve of the hood
+      // Side shelves
+      for (const side of [-1, 1]) {
+        box(0.26, 0.025, 0.44, side * 0.50, 0.835, 0, matSteel);
+        box(0.20, 0.03, 0.03, side * 0.46, 0.807, 0.12, matBody);
+      }
+      group.add(bbq);
     }
 
     // Outdoor Lounge Couch (3-seater timber-frame + warm linen cushions) tucked neatly in the covered west nook (x=13.45..15.60)
