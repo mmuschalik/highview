@@ -9,35 +9,41 @@ function place(parent, geo, mat, x, y, z) {
   return item;
 }
 
-export function driftVanity(parent, timber, solid, nickel, wallX, zc) {
+/** Wall-hung vanity `width` long; the basin sits `offset` to the left of the middle (towards -z). */
+export function driftVanity(parent, timber, solid, nickel, wallX, zc, width = 0.9, offset = 0.18) {
   const oak = timber.clone();
   oak.color.setHex(0xc69e74);
   oak.roughness = 0.55;
   const front = wallX - 0.46;
   const cabinet = new THREE.Group();
-  cabinet.name = 'Drift 900';
+  cabinet.name = 'Drift ' + Math.round(width*1000);
   parent.add(cabinet);
   const box = (w,h,d,x,y,z,mat) => place(cabinet,new RoundedBoxGeometry(w,h,d,2,0.003),mat,x,y,z);
   // Leave clearance inside the carcass for the integrated basin.
-  box(0.436,0.255,0.89,wallX-0.218,0.5275,zc,oak);
-  for (const side of [-1,1]) box(0.436,0.165,0.018,wallX-0.218,0.7375,zc+side*0.436,oak);
+  box(0.436,0.255,width-0.01,wallX-0.218,0.5275,zc,oak);
+  for (const side of [-1,1]) box(0.436,0.165,0.018,wallX-0.218,0.7375,zc+side*(width/2-0.014),oak);
   const recess = new THREE.MeshStandardMaterial({color:0x564534,roughness:0.8});
+  const columns = width>1.2 ? 2 : 1, faceW = (width-0.01-(columns-1)*0.004)/columns;
   for (const y of [0.4,0.61]) {
-    const face = box(0.022,0.196,0.89,front+0.011,y+0.098,zc,oak);
-    const {position,uv} = face.geometry.attributes;
-    for (let i=0;i<position.count;i++) {
-      uv.setXY(i,0.5+y-0.5+position.getY(i)*1.6,0.5+position.getZ(i));
+    for (let c=0;c<columns;c++) {
+      const dz = (c-(columns-1)/2)*(faceW+0.004);
+      const face = box(0.022,0.196,faceW,front+0.011,y+0.098,zc+dz,oak);
+      const {position,uv} = face.geometry.attributes;
+      for (let i=0;i<position.count;i++) {
+        uv.setXY(i,0.5+y-0.5+position.getY(i)*1.6,0.5+position.getZ(i)+dz);
+      }
     }
-    box(0.018,0.014,0.88,front+0.031,y+0.203,zc,recess);
+    box(0.018,0.014,width-0.02,front+0.031,y+0.203,zc,recess);
   }
 
   // Planar surround and a continuous curved bowl share the same elliptical rim.
-  const cx = wallX-0.26, cz = zc-0.18;
+  const cx = wallX-0.26, cz = zc-offset;
+  const right = width/2+offset, left = width/2-offset;
   const outline = new THREE.Shape();
-  outline.moveTo(-0.21,-0.63);
-  outline.lineTo(0.2,-0.63);
-  outline.lineTo(0.2,0.27);
-  outline.lineTo(-0.21,0.27);
+  outline.moveTo(-0.21,-right);
+  outline.lineTo(0.2,-right);
+  outline.lineTo(0.2,left);
+  outline.lineTo(-0.21,left);
   outline.closePath();
   const opening = new THREE.Path();
   opening.absellipse(0,0,0.14,0.196,0,Math.PI*2,false,0);
