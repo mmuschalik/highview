@@ -1137,14 +1137,8 @@ export function buildHouse(textures, lighting) {
 
     // SW Elevation -> James Hardie Scyon EasyLap Dark Grey/Charcoal (per PD26221-09 South-Western Elevation!)
     addExtrudedWall(sw, 0.22, matEasyLapDark, [0.0, 0, 0], Math.PI / 2, 'front');
-    const w7 = addWindowFrame(0.11, 1.65, -5.25, 1.51, 0.60, Math.PI / 2, 0, 0, 0, { sign: ['W7', 'fixed'] });
-    w7.material = new THREE.MeshPhysicalMaterial({
-      color: 0xe1e5db, roughness: 0.56, transmission: 0.62, thickness: 0.08,
-      emissive: 0xf4efe0, emissiveIntensity: 0.34, side: THREE.DoubleSide,
-    });
-    lighting?.onMoodChange?.(mood => {
-      w7.material.emissiveIntensity = mood === 'dusk' ? 0.04 : mood === 'golden' ? 0.34 : 0.56;
-    });
+    // Clear glass (owner): the 1.59 m sill above the floor gives the privacy
+    addWindowFrame(0.11, 1.65, -5.25, 1.51, 0.60, Math.PI / 2, 0, 0, 0, { sign: ['W7', 'fixed'] });
     // Door 13 solid composite external door leaf & frame on SW garage wall (opens in Walk-In mode!)
     addBox(0.12, 2.12, 0.05, 0.08, 0.56 + 1.06, -12.19, matFrame);
     addBox(0.12, 2.12, 0.05, 0.08, 0.56 + 1.06, -13.09, matFrame);
