@@ -2738,8 +2738,8 @@ export function buildHouse(textures, lighting) {
     // Brushed Nickel 400mm shower arm + rain head, rounded-rectangle hand shower & wall-mounted shelf
     addShowerCombo(1.72, -1, -7.40);
     ceramicWC(group, matCeramic, matNickel, 'Ensuite WC', 1.38, -6.28, -Math.PI/2);                                 // Ensuite W/C against east wall facing west
-    // Ensuite: ADP Drift style 1500 wall-hung vanity (owner; also the size and centred basin on
-    // PD26221-05), matte white solid-surface top, 4 drawers with bevel finger-pull; ADP Eclipse 900
+    // Ensuite: ADP Drift 1200 wall-hung vanity, single centred basin (owner; PD26221-05 draws
+    // 1500), matte white solid-surface top, 2 wide drawers with bevel finger-pull; ADP Eclipse 900
     // round mirror; ABI Elysian basin mixer in Brushed Nickel (180 high, ~106 reach).
     // Facing the vanity (looking east), "left" is toward the shower (-Z).
     {
@@ -2747,7 +2747,7 @@ export function buildHouse(textures, lighting) {
       const matSolidSurface = warmSkyFill(new THREE.MeshStandardMaterial({
         color: 0xf3f2ef, roughness: 0.5, envMapIntensity: 0.3, side: THREE.DoubleSide,
       }));
-      driftVanity(group, matDiningTimber, matSolidSurface, matNickel, wallX, zc, 1.5, 0);
+      driftVanity(group, matDiningTimber, matSolidSurface, matNickel, wallX, zc, 1.2, 0);
       // ABI Elysian basin mixer, Brushed Nickel (shifted slightly left of bowl center)
       const tx = wallX - 0.07, ty = 0.85, mixerZ = bowlZ - 0.08;
       const body = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.18, 24), matNickel);
