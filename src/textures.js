@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { lotBoundary } from './siteLayout.js';
 import {
   lawnOutline, houseBed, gardenPath, firepitOutline,
-  frontGarden, cornerDrifts, drivewayFenceStrip, skirtPlantStrip, entryWallMulch,
+  frontGarden, cornerDrifts, drivewayFenceStrip, skirtPlantStrip, entryWallMulch, spaBed,
 } from './gardenLayout.js';
 
 function makeCanvas(w, h) {
@@ -254,6 +254,21 @@ export function createTerrainSplatTextures() {
       const py = toV(-22 + rng() * 36);
       ctx.fillStyle = lawnCols[Math.floor(rng() * lawnCols.length)];
       ctx.fillRect(px, py, 1.5 + rng() * 3.0, 1.5 + rng() * 3.0);
+    }
+    ctx.restore();
+  }
+
+  // Spa planting bed, with its own random run so the rest of the painting is unchanged
+  {
+    const spaRng = seededRand(88);
+    ctx.save();
+    tracePoly(ctx, spaBed);
+    ctx.clip();
+    ctx.fillStyle = '#493627';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = mulchCols[Math.floor(spaRng() * mulchCols.length)];
+      ctx.fillRect(toU(0.5 + spaRng() * 6.8), toV(1 + spaRng() * 6.4), 2 + spaRng() * 3, 1.5 + spaRng() * 2);
     }
     ctx.restore();
   }

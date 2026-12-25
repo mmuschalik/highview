@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { terrainHeight, drivewayProfile, clothesPad } from './terrain.js';
 import { siteCorners, neighbourFenceRuns, neighbourDriveways, lotBoundary, insideLot } from './siteLayout.js';
+import { buildSpaCourt } from './spaCourt.js';
 import { court, tennyson, courtBulb, streetPoint, distanceTo, gradeStreets, smooth } from './streets.js';
 import { lawnOutline, boundaryPoint, inPlantingBed, nearGardenPath, frontGarden, inPolygon, SPA_X, SPA_Z, gardenSeat, seatGround } from './gardenLayout.js';
 
@@ -1965,6 +1966,32 @@ export function buildSiteAndGarden(textures, lighting) {
   }
 
   // =========================================================
+  // 10b. Spa deck and planting outside the master bedroom (owner idea, not on the plans)
+  {
+    const spaRng = seededRand(4242);
+    const kinds = {
+      feathery: [featheryProto, matFeatheryGrass], sage: [shrubProto, matNativeSage], silver: [shrubProto, matCushionSilver],
+      purple: [shrubProto, matPurpleFlower], poa: [fescueProto, matPoaBlue],
+    };
+    buildSpaCourt(group, {
+      timber: matTimber, dark: matFence, stone: matSandstone, led: matWarmLED, firepit: oldFirepit,
+      plant(kind, list) {
+        const [geo, mat] = kinds[kind];
+        const im = new THREE.InstancedMesh(geo, mat, list.length);
+        const d = new THREE.Object3D();
+        list.forEach(([x, z, s, y], i) => {
+          d.position.set(x, y ?? terrainHeight(x, z) - 0.01, z);
+          d.rotation.y = spaRng() * Math.PI * 2;
+          d.scale.setScalar(s * (0.92 + spaRng() * 0.16));
+          d.updateMatrix();
+          im.setMatrixAt(i, d.matrix);
+        });
+        im.castShadow = im.receiveShadow = true;
+        group.add(im);
+      },
+    });
+  }
+
   // 11. GARDEN IDEAS: owner's options, not on the plans. Hidden until switched on.
   // =========================================================
   {
