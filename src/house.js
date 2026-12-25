@@ -2907,8 +2907,6 @@ export function buildHouse(textures, lighting) {
       addCeilingCurtain(group, {
         name: 'Master_Curtain', x0: 0.235, x1: 3.53, z: -0.32, ceiling: ceilH, floor: 0.072,
         panels: [[0.62, 1.13], [2.98, 3.49]], warm: warmSkyFill, trackMaterial: matDoorJamb,
-        // Warm LED strip along the rail (owner); glow plane sits just clear of the wall
-        light: { pelmetMaterial: matInteriorCeiling, wallZ: 0.055, onMoodChange: lighting?.onMoodChange },
       });
       // 55" Wall-mounted Master TV + slim bracket on the opposite dividing wall (x = 3.54, centred at z = -1.85 facing bed)
       {
