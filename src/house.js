@@ -3193,7 +3193,7 @@ export function buildHouse(textures, lighting) {
         Main_Bath: [[576, 182]], // owner: single light, centred in the room
         Office: [[922, 178], [1052, 178]],
         Hall: [[487.6, 357], [758.8, 357], [1030, 357]], // owner: 3 evenly spaced, x = 5.18 / 8.37 / 11.56
-        Master: [[205, 470], [205, 608]],
+        Master: [[297.5, 487.8], [297.5, 678.3]], // owner: past the foot of the bed (x 2.95), either side of the TV (z -3.00 / -0.70)
         Bed_2: [[485, 530], [485, 635]],
         Bed_3: [[748, 528], [748, 635]],
         Laundry: [[951, 500], [951, 633]],
