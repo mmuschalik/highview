@@ -1970,24 +1970,26 @@ export function buildSiteAndGarden(textures, lighting) {
   {
     const spaRng = seededRand(4242);
     const kinds = {
-      feathery: [featheryProto, matFeatheryGrass], sage: [shrubProto, matNativeSage], silver: [shrubProto, matCushionSilver],
-      purple: [shrubProto, matPurpleFlower], poa: [fescueProto, matPoaBlue],
+      sage: [shrubProto, matNativeSage], silver: [shrubProto, matCushionSilver], purple: [shrubProto, matPurpleFlower],
+      poa: [fescueProto, matPoaBlue], lomandra: [bronzeProto, matLomandra], bronze: [bronzeProto, matThemedaBronze],
     };
     buildSpaCourt(group, {
-      timber: matTimber, dark: matFence, concrete: matConcrete, stone: matSandstone, firepit: oldFirepit,
-      plant(kind, list) {
+      timber: matTimber, dark: matFence, concrete: matConcrete, rock: matRock, firepit: oldFirepit, boulder: addBoulder,
+      tree: (x, z, height, spread, seed, parent) => addNativeTree(x, z, height, spread, seed, matEucLeaf, parent),
+      plant(kind, list, parent = group) {
+        if (!list.length) return;
         const [geo, mat] = kinds[kind];
         const im = new THREE.InstancedMesh(geo, mat, list.length);
         const d = new THREE.Object3D();
-        list.forEach(([x, z, s, y], i) => {
-          d.position.set(x, y ?? terrainHeight(x, z) - 0.01, z);
+        list.forEach(([x, z, s], i) => {
+          d.position.set(x, terrainHeight(x, z) - 0.01, z);
           d.rotation.y = spaRng() * Math.PI * 2;
           d.scale.setScalar(s * (0.92 + spaRng() * 0.16));
           d.updateMatrix();
           im.setMatrixAt(i, d.matrix);
         });
         im.castShadow = im.receiveShadow = true;
-        group.add(im);
+        parent.add(im);
       },
     });
   }

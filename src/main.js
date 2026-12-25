@@ -147,9 +147,9 @@ const landscape = addLandscape(scene, lighting);
 // Calibrated Camera Presets (architectural + R26397 subfloor/structural exploration)
 const CAMERA_PRESETS = {
   spa: {
-    pos: [8.2, 1.9, 7.6],
-    target: [3.3, -0.1, 3.4],
-    fov: 48,
+    pos: [8.6, 1.45, 1.9],
+    target: [4.3, -0.35, 4.8],
+    fov: 52,
   },
   garagepower: {
     pos: [4.2, 2.1, -10.4],

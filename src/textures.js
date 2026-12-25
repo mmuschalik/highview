@@ -266,9 +266,9 @@ export function createTerrainSplatTextures() {
     ctx.clip();
     ctx.fillStyle = '#493627';
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 2600; i++) {
+    for (let i = 0; i < 5200; i++) {
       ctx.fillStyle = mulchCols[Math.floor(spaRng() * mulchCols.length)];
-      ctx.fillRect(toU(0.5 + spaRng() * 6.8), toV(1 + spaRng() * 6.4), 2 + spaRng() * 3, 1.5 + spaRng() * 2);
+      ctx.fillRect(toU(0.5 + spaRng() * 9), toV(1.8 + spaRng() * 6), 2 + spaRng() * 3, 1.5 + spaRng() * 2);
     }
     ctx.restore();
   }

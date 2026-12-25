@@ -85,9 +85,10 @@ export const cornerDrifts = [
     [-5.0, -23.0], [1.5, -21.5], [-0.8, -17.5], [-3.2, -16.8], [-5.2, -13.5], [-6.5, -16.0],
   ]),
 ];
-// Narrow mulch bed along the far side of the spa pad (spaCourt.js)
+// Native bed wrapping the spa pad and trailing towards the fire pit (spaCourt.js)
 export const spaBed = roundedOutline([
-  [1.25, 3.3], [1.95, 3.2], [2.1, 5.0], [4.7, 4.95], [5.15, 5.4], [4.5, 5.95], [2.4, 6.05], [1.2, 5.75],
+  [1.15, 2.5], [1.75, 2.4], [2.0, 3.6], [2.1, 5.0], [4.6, 4.95], [5.0, 4.25], [5.9, 4.2], [7.2, 4.6],
+  [8.7, 5.1], [8.9, 5.9], [7.4, 6.2], [5.8, 6.6], [4.4, 7.5], [2.6, 7.3], [1.0, 7.4], [0.85, 5.2],
 ]);
 export function nearGardenPath(x, z, radius = 1.25) {
   for (let i = 1; i < gardenPath.length; i++) {
