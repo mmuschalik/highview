@@ -1274,7 +1274,7 @@ export function buildHouse(textures, lighting) {
       // Living side of the splayed wall behind the entrance, just past the timber screen (owner)
       addSwitch('Living, behind the entrance', 15.537, -6.294, Math.atan2(0.28, 0.50), ['Living downlights', '~ Palka wall lights']);
       // Bench wall between W2 (ends x 14.66) and W1 (starts x 15.85): each plate 100 mm from its window (owner)
-      addSwitch('Kitchen, by the window', 14.66 + 0.10, -0.226, north, ['Kitchen downlights', 'Island pendant and LED']);
+      addSwitch('Kitchen, by the window', 14.66 + 0.10, -0.226, north, ['Line pendant', 'Kitchen downlights', 'Upper cabinet LED strip', 'Under-island LED strip']);
       addSwitch('Deck door, bench side', 15.85 - 0.10, -0.226, north, ['Dining pendant', '~ Deck']);
       // Hall and garage steps
       addSwitch('Hall by main bath, stair side', 4.821, -5.07, west, ['2 Hall, 3 downlights', '2 Downlight near garage']);
@@ -1394,8 +1394,6 @@ export function buildHouse(textures, lighting) {
         const s = mount('LED_Strip_Kitchen', 13.55, 1.685, -2.02 + dz, 0, '24V under-cabinet LED');
         box(s, 0.012, 0.008, 0.55, 0, 0, 0, ledMat);
       }
-      // Touch-free sensor for those strips, under the front edge at the deck end (owner: no wall switch).
-      box(mount('LED_Sensor_Kitchen', 13.50, 1.686, -1.30, 0, 'Wave sensor for the cupboard LED'), 0.03, 0.008, 0.03, 0, 0, 0, darkMat);
       for (const height of shelfHeights) {
         const strip = mount('LED_Strip_WIP', 11.82, height - shelfThickness/2 - 0.001, -2.25, 0, '24V under-shelf LED');
         box(strip, 0.012, 0.003, 1.88, 0, 0, 0, ledMat);
