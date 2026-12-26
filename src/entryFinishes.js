@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export function addEntryJoinery(group, oak, height, finish = m => m) {
+export function addEntryJoinery(group, oak, finish = m => m) {
   const timber = oak.clone();
   timber.roughness = 0.57;
   timber.metalness = 0;
@@ -32,24 +32,17 @@ export function addEntryJoinery(group, oak, height, finish = m => m) {
   }
 
   // Sample individual strips along the oak grain, avoiding the board end joints.
-  function grain(mesh, row, vertical) {
+  function grain(mesh, row) {
     const { position, uv } = mesh.geometry.attributes;
-    const width = vertical ? 0.07 : 0.60;
     for (let i = 0; i < position.count; i++) {
-      const along = vertical ? position.getY(i) / height : position.getZ(i) / 1.08;
-      const across = (position.getX(i) + (vertical ? position.getZ(i) : 0)) / width;
+      const along = position.getZ(i) / 1.08;
+      const across = position.getX(i) / 0.60;
       const split = 0.18 + (row * 0.37) % 0.68;
       const start = split < 0.5 ? split : 0;
       const span = Math.max(split, 1 - split);
       uv.setXY(i, (start + span * (0.5 + along * 0.96)) / 5,
-        (1 - (row + 0.5 + across * (vertical ? 0.24 : 0.94)) / 10) / 3);
+        (1 - (row + 0.5 + across * 0.94) / 10) / 3);
     }
-  }
-
-  for (let i = 0; i < 9; i++) {
-    const slat = part('Entry oak batten', [0.07, height, 0.045],
-      [15.16, height / 2, -6.12 + i * 0.13], timber);
-    grain(slat, i, true);
   }
 
   const paint = finish(new THREE.MeshStandardMaterial({ color: 0xe3dacd, roughness: 0.68 }));
@@ -62,5 +55,5 @@ export function addEntryJoinery(group, oak, height, finish = m => m) {
     part('Handleless shoe cabinet', [0.021, 0.318, 0.527], [13.7495, 0.269, z], paint);
   }
   const seat = part('Entry oak seat', [0.60, 0.05, 1.08], [13.50, 0.46, -5.62], timber, 0.004);
-  grain(seat, 9, false);
+  grain(seat, 9);
 }

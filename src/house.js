@@ -46,7 +46,7 @@ export function buildHouse(textures, lighting) {
   function setDoorsOpen(open, view = null) {
     // 1. Garage 5.1m panel-lift door rolls up open under ceiling
     garageDoorGroup.visible = !open;
-    // 2. Entry Door 1 hinged on EAST jamb, swings 88° inward (+Z) against the indoor timber SCREEN!
+    // 2. Entry Door 1 hinged on EAST jamb, swings 88° inward (+Z)
     if (door1Pivot) door1Pivot.rotation.y = open ? 1.52 : 0;
     // 3. Garage SW external Door 13 opens
     if (door13Leaf) door13Leaf.visible = !open;
@@ -1250,7 +1250,7 @@ export function buildHouse(textures, lighting) {
       // Kitchen, living and entrance
       addSwitch('Front door', 13.74, -6.17, south, ['Entrance lamp', 'Outside pillar lights']);
       addSwitch('Hall end by kitchen', 12.95, -4.941, south, ['2 Hall, 3 downlights', '2 Line pendant']);
-      // Living side of the splayed wall behind the entrance, just past the timber screen (owner)
+      // Living side of the splayed wall behind the entrance (owner)
       addSwitch('Living, behind the entrance', 15.537, -6.294, Math.atan2(0.28, 0.50), ['Living downlights', '~ Palka wall lights']);
       // Bench wall between W2 (ends x 14.66) and W1 (starts x 15.85): each plate 100 mm from its window (owner)
       addSwitch('Kitchen, by the window', 14.66 + 0.10, -0.226, north, ['2 Line pendant', 'Kitchen downlights', 'Upper cabinet LED strip', 'Under-island LED strip']);
@@ -1470,22 +1470,7 @@ export function buildHouse(textures, lighting) {
       addBox(4.28, 0.012, 2.88, 10.94, 0.066, -6.48, matCarpet, false, true); // Office / Bed 4 carpet
     }
 
-    // Flat 2700mm Entry ceiling + upper bulkhead closing up to the raked roof (in roofGroup for No Roof mode!)
-    const entryCeilH = 2.70; // 2700mm entry ceiling height
-    {
-      const eX0 = 13.15, eX1 = 15.20, eZ0 = -6.22, eZ1 = -5.00;
-      const eW = eX1 - eX0, eD = eZ1 - eZ0;
-      const entryDrop = [];
-      // Slab edges sit 3mm behind the bulkhead faces so the plaster covers them without z-fighting.
-      entryDrop.push(addBox(eW - 0.003, 0.08, eD - 0.003, (eX0 + eX1 - 0.003) / 2, entryCeilH + 0.04, (eZ0 + eZ1 - 0.003) / 2, matInteriorCeiling, false, true, roofGroup));
-      // Bulkhead fascia panels from 2700mm up to raked ceiling along east (x = 15.18) and south (z = -5.02) edges
-      const rakedAt = (z) => (mainRoofY(-6.4) + mainRoofY(-0.2)) / 2 - 0.48 - 0.041 - (z + 3.30) * Math.tan((10.0 * Math.PI) / 180);
-      const bhSouthH = Math.max(0.1, rakedAt(eZ1) - entryCeilH);
-      entryDrop.push(addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + 0.002 + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup));
-      const bhEastH = Math.max(0.1, rakedAt((eZ0 + eZ1) / 2) - entryCeilH);
-      entryDrop.push(addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + 0.002 + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup));
-      for (const m of entryDrop) m.name = 'Entry low ceiling';
-    }
+    // No 2700 entry ceiling or oak screen (owner, unlike PD26221-05/-16): the raked ceiling runs to Door 1.
 
     // Flat ceiling over bedroom / wet-area / office wing (in roofGroup for No Roof dollhouse mode!)
     addBox(13.05, 0.08, 7.20, 6.72, ceilH + 0.04, -3.82, matInteriorCeiling, false, true, roofGroup);
@@ -1808,7 +1793,7 @@ export function buildHouse(textures, lighting) {
       group.add(robeGroup);
     }
 
-    addEntryJoinery(group, matWarmOak, entryCeilH, warmSkyFill);
+    addEntryJoinery(group, matWarmOak, warmSkyFill);
 
     // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above bench
     {
