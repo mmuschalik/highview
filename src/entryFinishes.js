@@ -47,13 +47,22 @@ export function addEntryJoinery(group, oak, finish = m => m) {
 
   const paint = finish(new THREE.MeshStandardMaterial({ color: 0xe3dacd, roughness: 0.68 }));
   const recess = new THREE.MeshStandardMaterial({ color: 0x776858, roughness: 0.85 });
-  // Finished floor is at y=.06. Preserve the original seat height and footprint.
-  part('Recessed plinth', [0.515, 0.05, 1.03], [13.4575, 0.085, -5.62], recess);
-  part('Bench carcass', [0.539, 0.318, 1.06], [13.4695, 0.269, -5.62], paint);
-  part('Seat shadow line', [0.535, 0.007, 1.045], [13.4675, 0.4315, -5.62], recess);
-  for (const z of [-5.885, -5.355]) {
-    part('Handleless shoe cabinet', [0.021, 0.318, 0.527], [13.7495, 0.269, z], paint);
+  // Finished floor is at y=.06. Shoe cabinet 1000 high x 360 deep x 1080 against the west wall,
+  // under the mirror and wall lamp (owner); handleless push-to-open fronts, oak top.
+  const zc = -5.62, back = 13.205;
+  part('Shoe cabinet plinth', [0.30, 0.06, 1.03], [back + 0.15, 0.09, zc], recess);
+  part('Shoe cabinet carcass', [0.335, 0.90, 1.06], [back + 0.1675, 0.57, zc], paint);
+  part('Shoe cabinet shadow gap', [0.325, 0.008, 1.045], [back + 0.1625, 1.024, zc], recess);
+  for (const z of [zc - 0.265, zc + 0.265]) {
+    for (const y of [0.3435, 0.7965]) part('Shoe cabinet front', [0.019, 0.447, 0.524], [back + 0.3445, y, z], paint);
   }
-  const seat = part('Entry oak seat', [0.60, 0.05, 1.08], [13.50, 0.46, -5.62], timber, 0.004);
-  grain(seat, 9);
+  const top = part('Shoe cabinet oak top', [0.36, 0.032, 1.08], [back + 0.18, 1.044, zc], timber, 0.004);
+  grain(top, 9);
+
+  // Freestanding oak bench on the other side of the door, clear of the open leaf and its lever
+  const bx = 15.23, bz = -5.58;
+  const seat = part('Entry oak bench seat', [0.36, 0.04, 1.00], [bx, 0.49, bz], timber, 0.005);
+  grain(seat, 4);
+  for (const z of [bz - 0.44, bz + 0.44]) grain(part('Entry oak bench leg', [0.33, 0.41, 0.036], [bx, 0.265, z], timber), 6);
+  grain(part('Entry oak bench rail', [0.05, 0.07, 0.85], [bx, 0.40, bz], timber), 2);
 }

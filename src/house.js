@@ -1795,11 +1795,11 @@ export function buildHouse(textures, lighting) {
 
     addEntryJoinery(group, matWarmOak, warmSkyFill);
 
-    // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above bench
+    // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above the shoe cabinet
     {
       const mirrorGroup = new THREE.Group();
       mirrorGroup.name = 'Entry_Rectangle_Mirror';
-      const mx = 13.212, my = 1.42, mz = -5.45;
+      const mx = 13.212, my = 1.80, mz = -5.45; // 140 above the shoe cabinet
       const mw = 0.64, mh = 1.20, frameT = 0.014, frameD = 0.028;
       const matMirrorGlass = new THREE.MeshPhysicalMaterial({
         color: 0xdce4ea,
@@ -1838,11 +1838,11 @@ export function buildHouse(textures, lighting) {
     }
 
     // About Space Forte Wall Light with Yosh Camilla Glass (Ø120mm x 120mm ribbed champagne glass, Ø60mm matte-black base & brass collar)
-    // Mounted on the west entry wall right beside the rectangular mirror above the drop-zone bench
+    // Mounted on the west entry wall right beside the rectangular mirror above the shoe cabinet
     {
       const forteEntry = new THREE.Group();
       forteEntry.name = 'Entry_Forte_Camilla_Wall_Light';
-      const fx = 13.205, fy = 1.62, fz = -5.94;
+      const fx = 13.205, fy = 1.82, fz = -5.94;
       forteEntry.position.set(fx, fy, fz);
       forteEntry.rotation.y = -Math.PI / 2; // local -Z projects straight out (+X) into the entry foyer
 
