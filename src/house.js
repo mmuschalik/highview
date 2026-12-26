@@ -1470,7 +1470,26 @@ export function buildHouse(textures, lighting) {
       addBox(4.28, 0.012, 2.88, 10.94, 0.066, -6.48, matCarpet, false, true); // Office / Bed 4 carpet
     }
 
-    // No 2700 entry ceiling or oak screen (owner, unlike PD26221-05/-16): the raked ceiling runs to Door 1.
+    // Off by default (owner: the raked ceiling runs to Door 1), shown with the oak screen by the Entry Screen button.
+    // Flat 2700mm Entry ceiling + upper bulkhead closing up to the raked roof (in roofGroup for No Roof mode!)
+    const entryCeilH = 2.70; // 2700mm entry ceiling height
+    const entryDrop = [];
+    {
+      const eX0 = 13.15, eX1 = 15.20, eZ0 = -6.22, eZ1 = -5.00;
+      const eW = eX1 - eX0, eD = eZ1 - eZ0;
+      // Slab edges sit 3mm behind the bulkhead faces so the plaster covers them without z-fighting.
+      entryDrop.push(addBox(eW - 0.003, 0.08, eD - 0.003, (eX0 + eX1 - 0.003) / 2, entryCeilH + 0.04, (eZ0 + eZ1 - 0.003) / 2, matInteriorCeiling, false, true, roofGroup));
+      // Bulkhead fascia panels from 2700mm up to raked ceiling along east (x = 15.18) and south (z = -5.02) edges
+      const rakedAt = (z) => (mainRoofY(-6.4) + mainRoofY(-0.2)) / 2 - 0.48 - 0.041 - (z + 3.30) * Math.tan((10.0 * Math.PI) / 180);
+      const bhSouthH = Math.max(0.1, rakedAt(eZ1) - entryCeilH);
+      entryDrop.push(addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + 0.002 + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup));
+      const bhEastH = Math.max(0.1, rakedAt((eZ0 + eZ1) / 2) - entryCeilH);
+      entryDrop.push(addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + 0.002 + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup));
+      for (const m of entryDrop) {
+        m.name = 'Entry low ceiling';
+        m.visible = false;
+      }
+    }
 
     // Flat ceiling over bedroom / wet-area / office wing (in roofGroup for No Roof dollhouse mode!)
     addBox(13.05, 0.08, 7.20, 6.72, ceilH + 0.04, -3.82, matInteriorCeiling, false, true, roofGroup);
@@ -1793,7 +1812,16 @@ export function buildHouse(textures, lighting) {
       group.add(robeGroup);
     }
 
-    addEntryJoinery(group, matWarmOak, warmSkyFill);
+    const entry = addEntryJoinery(group, matWarmOak, entryCeilH, warmSkyFill);
+    // The original oak screen with its 2700 ceiling. It stands where the bench is, so the bench goes while it shows.
+    group.userData.entryScreen = {
+      shown: false,
+      show(on) {
+        this.shown = on;
+        for (const m of [...entry.screen, ...entryDrop]) m.visible = on;
+        for (const m of entry.bench) m.visible = !on;
+      },
+    };
 
     // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above the shoe cabinet
     {

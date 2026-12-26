@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 
-export function addEntryJoinery(group, oak, finish = m => m) {
+export function addEntryJoinery(group, oak, height, finish = m => m) {
   const timber = oak.clone();
   timber.roughness = 0.57;
   timber.metalness = 0;
@@ -32,18 +32,26 @@ export function addEntryJoinery(group, oak, finish = m => m) {
   }
 
   // Sample individual strips along the oak grain, avoiding the board end joints.
-  function grain(mesh, row) {
+  function grain(mesh, row, vertical = false) {
     const { position, uv } = mesh.geometry.attributes;
     for (let i = 0; i < position.count; i++) {
-      const along = position.getZ(i) / 1.08;
-      const across = position.getX(i) / 0.60;
+      const along = vertical ? position.getY(i) / height : position.getZ(i) / 1.08;
+      const across = vertical ? (position.getX(i) + position.getZ(i)) / 0.07 : position.getX(i) / 0.60;
       const split = 0.18 + (row * 0.37) % 0.68;
       const start = split < 0.5 ? split : 0;
       const span = Math.max(split, 1 - split);
       uv.setXY(i, (start + span * (0.5 + along * 0.96)) / 5,
-        (1 - (row + 0.5 + across * 0.94) / 10) / 3);
+        (1 - (row + 0.5 + across * (vertical ? 0.24 : 0.94)) / 10) / 3);
     }
   }
+
+  // Original floor-to-2700 screen beside the door, hidden until the Entry Screen button shows it
+  const screen = Array.from({ length: 9 }, (_, i) => {
+    const slat = part('Entry oak batten', [0.07, height, 0.045], [15.16, height / 2, -6.12 + i * 0.13], timber);
+    grain(slat, i, true);
+    slat.visible = false;
+    return slat;
+  });
 
   const paint = finish(new THREE.MeshStandardMaterial({ color: 0xe3dacd, roughness: 0.68 }));
   const recess = new THREE.MeshStandardMaterial({ color: 0x776858, roughness: 0.85 });
@@ -63,6 +71,9 @@ export function addEntryJoinery(group, oak, finish = m => m) {
   const bx = 15.23, bz = -5.58;
   const seat = part('Entry oak bench seat', [0.36, 0.04, 1.00], [bx, 0.49, bz], timber, 0.005);
   grain(seat, 4);
-  for (const z of [bz - 0.44, bz + 0.44]) grain(part('Entry oak bench leg', [0.33, 0.41, 0.036], [bx, 0.265, z], timber), 6);
-  grain(part('Entry oak bench rail', [0.05, 0.07, 0.85], [bx, 0.40, bz], timber), 2);
+  const bench = [seat];
+  for (const z of [bz - 0.44, bz + 0.44]) bench.push(part('Entry oak bench leg', [0.33, 0.41, 0.036], [bx, 0.265, z], timber));
+  bench.push(part('Entry oak bench rail', [0.05, 0.07, 0.85], [bx, 0.40, bz], timber));
+  bench.slice(1).forEach((m) => grain(m, 6));
+  return { screen, bench };
 }
