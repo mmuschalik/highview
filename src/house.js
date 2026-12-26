@@ -1475,14 +1475,16 @@ export function buildHouse(textures, lighting) {
     {
       const eX0 = 13.15, eX1 = 15.20, eZ0 = -6.22, eZ1 = -5.00;
       const eW = eX1 - eX0, eD = eZ1 - eZ0;
+      const entryDrop = [];
       // Slab edges sit 3mm behind the bulkhead faces so the plaster covers them without z-fighting.
-      addBox(eW - 0.003, 0.08, eD - 0.003, (eX0 + eX1 - 0.003) / 2, entryCeilH + 0.04, (eZ0 + eZ1 - 0.003) / 2, matInteriorCeiling, false, true, roofGroup);
+      entryDrop.push(addBox(eW - 0.003, 0.08, eD - 0.003, (eX0 + eX1 - 0.003) / 2, entryCeilH + 0.04, (eZ0 + eZ1 - 0.003) / 2, matInteriorCeiling, false, true, roofGroup));
       // Bulkhead fascia panels from 2700mm up to raked ceiling along east (x = 15.18) and south (z = -5.02) edges
       const rakedAt = (z) => (mainRoofY(-6.4) + mainRoofY(-0.2)) / 2 - 0.48 - 0.041 - (z + 3.30) * Math.tan((10.0 * Math.PI) / 180);
       const bhSouthH = Math.max(0.1, rakedAt(eZ1) - entryCeilH);
-      addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + 0.002 + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup);
+      entryDrop.push(addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + 0.002 + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup));
       const bhEastH = Math.max(0.1, rakedAt((eZ0 + eZ1) / 2) - entryCeilH);
-      addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + 0.002 + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup);
+      entryDrop.push(addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + 0.002 + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup));
+      for (const m of entryDrop) m.name = 'Entry low ceiling';
     }
 
     // Flat ceiling over bedroom / wet-area / office wing (in roofGroup for No Roof dollhouse mode!)

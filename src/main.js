@@ -699,9 +699,13 @@ const initCam = params.get('cam') || 'entry';
 const initMood = params.get('mood') || 'golden';
 if (params.get('skirt') === 'open') skirtOpen = true;
 if (params.get('structure') === '1') structureOnly = true;
-// Preview without the oak entry screen: ?screen=0
-if (params.get('screen') === '0') {
-  house.traverse((o) => { if (o.name === 'Entry oak batten') o.visible = false; });
+// Entry previews: ?screen=0 leaves out the oak screen, ?entry=open also the 2700 ceiling so the rake runs to the door
+{
+  const open = params.get('entry') === 'open';
+  const hide = [];
+  if (open || params.get('screen') === '0') hide.push('Entry oak batten');
+  if (open) hide.push('Entry low ceiling');
+  if (hide.length) house.traverse((o) => { if (hide.includes(o.name)) o.visible = false; });
 }
 if (params.get('labels') === '1') labelsVisible = true;
 
