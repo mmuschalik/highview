@@ -597,14 +597,14 @@ function showEnergyIdeas(on) {
 btnEnergy.addEventListener('click', () => showEnergyIdeas(!energyIdeas.visible));
 document.querySelectorAll('#group-energy [data-cam]').forEach((b) => b.addEventListener('click', () => showEnergyIdeas(true)));
 
-const btnScreen = document.getElementById('btn-screen');
-function showEntryScreen(on) {
-  house.userData.entryScreen.show(on);
-  btnScreen.classList.toggle('active', on);
+const btnEntry = document.getElementById('btn-entry');
+function showOpenEntry(on) {
+  house.userData.entry.setOpen(on);
+  btnEntry.classList.toggle('active', on);
   vr?.rebuild();
   requestRender(true);
 }
-btnScreen.addEventListener('click', () => showEntryScreen(!house.userData.entryScreen.shown));
+btnEntry.addEventListener('click', () => showOpenEntry(!house.userData.entry.open));
 
 const btnWindows = document.getElementById('btn-windows');
 const swingButtons = [...document.querySelectorAll('[data-swing]')];
@@ -717,7 +717,7 @@ if (initMood !== 'golden') {
   });
 }
 if (params.get('energy') === '1' || document.querySelector(`#group-energy [data-cam="${initCam}"]`)) showEnergyIdeas(true);
-if (params.get('screen') === '1') showEntryScreen(true);
+showOpenEntry(params.get('entry') === 'open');
 if (params.get('windows') === '1') openWindows(true, params.get('swing')?.split(','));
 if (params.get('garden') === '1' || initCam === 'gardenseat') showGardenIdeas(true);
 if (document.querySelector(`[data-season="${params.get('season')}"]`)) showSeason(params.get('season'));

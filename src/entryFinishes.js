@@ -45,35 +45,49 @@ export function addEntryJoinery(group, oak, height, finish = m => m) {
     }
   }
 
-  // Original floor-to-2700 screen beside the door, hidden until the Entry Screen button shows it
-  const screen = Array.from({ length: 9 }, (_, i) => {
-    const slat = part('Entry oak batten', [0.07, height, 0.045], [15.16, height / 2, -6.12 + i * 0.13], timber);
-    grain(slat, i, true);
-    slat.visible = false;
-    return slat;
-  });
-
   const paint = finish(new THREE.MeshStandardMaterial({ color: 0xe3dacd, roughness: 0.68 }));
   const recess = new THREE.MeshStandardMaterial({ color: 0x776858, roughness: 0.85 });
-  // Finished floor is at y=.06. Shoe cabinet 1000 high x 360 deep x 1080 against the west wall,
-  // under the mirror and wall lamp (owner); handleless push-to-open fronts, oak top.
   const zc = -5.62, back = 13.205;
-  part('Shoe cabinet plinth', [0.30, 0.06, 1.03], [back + 0.15, 0.09, zc], recess);
-  part('Shoe cabinet carcass', [0.335, 0.90, 1.06], [back + 0.1675, 0.57, zc], paint);
-  part('Shoe cabinet shadow gap', [0.325, 0.008, 1.045], [back + 0.1625, 1.024, zc], recess);
+
+  // As drawn (PD26221-05/-16): the screen beside the door up to the 2700 ceiling, the bench under the mirror.
+  // Finished floor is at y=.06. Preserve the original seat height and footprint.
+  const drawn = Array.from({ length: 9 }, (_, i) => {
+    const slat = part('Entry oak batten', [0.07, height, 0.045], [15.16, height / 2, -6.12 + i * 0.13], timber);
+    grain(slat, i, true);
+    return slat;
+  });
+  drawn.push(
+    part('Recessed plinth', [0.515, 0.05, 1.03], [13.4575, 0.085, zc], recess),
+    part('Bench carcass', [0.539, 0.318, 1.06], [13.4695, 0.269, zc], paint),
+    part('Seat shadow line', [0.535, 0.007, 1.045], [13.4675, 0.4315, zc], recess),
+    ...[-5.885, -5.355].map((z) => part('Handleless shoe cabinet', [0.021, 0.318, 0.527], [13.7495, 0.269, z], paint)),
+  );
+  const seat = part('Entry oak seat', [0.60, 0.05, 1.08], [13.50, 0.46, zc], timber, 0.004);
+  grain(seat, 9);
+  drawn.push(seat);
+
+  // Owner's open entry: shoe cabinet 1000 high x 360 deep x 1080 under the mirror and wall lamp,
+  // handleless push-to-open fronts, oak top.
+  const open = [
+    part('Shoe cabinet plinth', [0.30, 0.06, 1.03], [back + 0.15, 0.09, zc], recess),
+    part('Shoe cabinet carcass', [0.335, 0.90, 1.06], [back + 0.1675, 0.57, zc], paint),
+    part('Shoe cabinet shadow gap', [0.325, 0.008, 1.045], [back + 0.1625, 1.024, zc], recess),
+  ];
   for (const z of [zc - 0.265, zc + 0.265]) {
-    for (const y of [0.3435, 0.7965]) part('Shoe cabinet front', [0.019, 0.447, 0.524], [back + 0.3445, y, z], paint);
+    for (const y of [0.3435, 0.7965]) open.push(part('Shoe cabinet front', [0.019, 0.447, 0.524], [back + 0.3445, y, z], paint));
   }
   const top = part('Shoe cabinet oak top', [0.36, 0.032, 1.08], [back + 0.18, 1.044, zc], timber, 0.004);
   grain(top, 9);
 
-  // Freestanding oak bench on the other side of the door, clear of the open leaf and its lever
+  // and a freestanding oak bench on the other side of the door, clear of the open leaf and its lever
   const bx = 15.23, bz = -5.58;
-  const seat = part('Entry oak bench seat', [0.36, 0.04, 1.00], [bx, 0.49, bz], timber, 0.005);
-  grain(seat, 4);
-  const bench = [seat];
-  for (const z of [bz - 0.44, bz + 0.44]) bench.push(part('Entry oak bench leg', [0.33, 0.41, 0.036], [bx, 0.265, z], timber));
-  bench.push(part('Entry oak bench rail', [0.05, 0.07, 0.85], [bx, 0.40, bz], timber));
-  bench.slice(1).forEach((m) => grain(m, 6));
-  return { screen, bench };
+  const benchSeat = part('Entry oak bench seat', [0.36, 0.04, 1.00], [bx, 0.49, bz], timber, 0.005);
+  grain(benchSeat, 4);
+  open.push(top, benchSeat);
+  for (const [size, y, z] of [[[0.33, 0.41, 0.036], 0.265, bz - 0.44], [[0.33, 0.41, 0.036], 0.265, bz + 0.44], [[0.05, 0.07, 0.85], 0.40, bz]]) {
+    const m = part('Entry oak bench frame', size, [bx, y, z], timber);
+    grain(m, 6);
+    open.push(m);
+  }
+  return { drawn, open };
 }

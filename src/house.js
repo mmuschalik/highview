@@ -1470,7 +1470,6 @@ export function buildHouse(textures, lighting) {
       addBox(4.28, 0.012, 2.88, 10.94, 0.066, -6.48, matCarpet, false, true); // Office / Bed 4 carpet
     }
 
-    // Off by default (owner: the raked ceiling runs to Door 1), shown with the oak screen by the Entry Screen button.
     // Flat 2700mm Entry ceiling + upper bulkhead closing up to the raked roof (in roofGroup for No Roof mode!)
     const entryCeilH = 2.70; // 2700mm entry ceiling height
     const entryDrop = [];
@@ -1485,10 +1484,7 @@ export function buildHouse(textures, lighting) {
       entryDrop.push(addBox(eW, bhSouthH, 0.08, (eX0 + eX1) / 2, entryCeilH + 0.002 + bhSouthH / 2, eZ1 - 0.04, matInteriorWall, false, true, roofGroup));
       const bhEastH = Math.max(0.1, rakedAt((eZ0 + eZ1) / 2) - entryCeilH);
       entryDrop.push(addBox(0.08, bhEastH, eD, eX1 - 0.04, entryCeilH + 0.002 + bhEastH / 2, (eZ0 + eZ1) / 2, matInteriorWall, false, true, roofGroup));
-      for (const m of entryDrop) {
-        m.name = 'Entry low ceiling';
-        m.visible = false;
-      }
+      for (const m of entryDrop) m.name = 'Entry low ceiling';
     }
 
     // Flat ceiling over bedroom / wet-area / office wing (in roofGroup for No Roof dollhouse mode!)
@@ -1812,22 +1808,26 @@ export function buildHouse(textures, lighting) {
       group.add(robeGroup);
     }
 
+    let entryGlow;
     const entry = addEntryJoinery(group, matWarmOak, entryCeilH, warmSkyFill);
-    // The original oak screen with its 2700 ceiling. It stands where the bench is, so the bench goes while it shows.
-    group.userData.entryScreen = {
-      shown: false,
-      show(on) {
-        this.shown = on;
-        for (const m of [...entry.screen, ...entryDrop]) m.visible = on;
-        for (const m of entry.bench) m.visible = !on;
+    // As drawn by default; the Open Entry button shows the owner's option without the screen and 2700 ceiling
+    group.userData.entry = {
+      open: false,
+      setOpen(on) {
+        this.open = on;
+        for (const m of [...entry.drawn, ...entryDrop]) m.visible = !on;
+        for (const m of entry.open) m.visible = on;
+        // The mirror and lamp go up to clear the taller cabinet
+        group.getObjectByName('Entry_Rectangle_Mirror').position.y = on ? 0.38 : 0;
+        for (const o of [group.getObjectByName('Entry_Forte_Camilla_Wall_Light'), entryGlow]) if (o) o.position.y = on ? 1.82 : 1.62;
       },
     };
 
-    // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above the shoe cabinet
+    // Entry Rectangle Mirror (640mm W x 1200mm H, slim matte-black frame) mounted on west entry wall above bench
     {
       const mirrorGroup = new THREE.Group();
       mirrorGroup.name = 'Entry_Rectangle_Mirror';
-      const mx = 13.212, my = 1.80, mz = -5.45; // 140 above the shoe cabinet
+      const mx = 13.212, my = 1.42, mz = -5.45;
       const mw = 0.64, mh = 1.20, frameT = 0.014, frameD = 0.028;
       const matMirrorGlass = new THREE.MeshPhysicalMaterial({
         color: 0xdce4ea,
@@ -1866,11 +1866,11 @@ export function buildHouse(textures, lighting) {
     }
 
     // About Space Forte Wall Light with Yosh Camilla Glass (Ø120mm x 120mm ribbed champagne glass, Ø60mm matte-black base & brass collar)
-    // Mounted on the west entry wall right beside the rectangular mirror above the shoe cabinet
+    // Mounted on the west entry wall right beside the rectangular mirror above the drop-zone bench
     {
       const forteEntry = new THREE.Group();
       forteEntry.name = 'Entry_Forte_Camilla_Wall_Light';
-      const fx = 13.205, fy = 1.82, fz = -5.94;
+      const fx = 13.205, fy = 1.62, fz = -5.94;
       forteEntry.position.set(fx, fy, fz);
       forteEntry.rotation.y = -Math.PI / 2; // local -Z projects straight out (+X) into the entry foyer
 
@@ -1933,7 +1933,7 @@ export function buildHouse(textures, lighting) {
       }
 
       group.add(forteEntry);
-      lighting?.addWarmLight([fx + 0.18, fy, fz], 1.35, 2.8, 0xffcf98);
+      entryGlow = lighting?.addWarmLight([fx + 0.18, fy, fz], 1.35, 2.8, 0xffcf98);
     }
 
     // Door 6 (870W internal Garage entry door @ x=4.24, z=-8.04) + Stair A (x=3.59..4.88) starting closer to Hallway
